@@ -12,6 +12,6 @@ Vier Gestaltungsrichtungen als lauffähige Entwürfe, alle auf weißem Grund, mi
 Ansehen: `python3 -m http.server` in `docs/` starten und `/entwuerfe/` öffnen. Als Datei (`file://`) laufen die Entwürfe nicht, weil sie Dateien nachladen.
 
 In jedem Ordner beschreibt `NOTES.md` Idee, Änderungen je Runde und bekannte Schwächen. `analyse/` enthält die vier Prüfberichte zur heutigen Anwendung und die zwei Kritiken der ersten Runde (Englisch).
-Zeilenangaben wie `app.js:549` in den Berichten zählen im Programmteil von `bistumsexplorer.js` (ab `BX_START`).
+Zeilenangaben wie `app.js:549` meinen den Programmteil der Anwendung; in `bistumsexplorer.js` steht die Stelle 20 Zeilen weiter unten (569).
 
 Schriften: Figtree, Hanken Grotesk und Inter stehen unter der SIL Open Font License 1.1.

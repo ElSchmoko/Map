@@ -1,0 +1,44 @@
+<div class="bx" data-stage="1" data-size="wide" data-short="0" data-mode="home">
+  <header class="top" id="top">
+    <button class="skip" id="skip">Zur Liste</button>
+    <button class="brand" id="brand" title="Zur Übersicht"><i></i><b>Bistumsexplorer</b> <span>Caritas im Erzbistum Berlin</span></button>
+    <div class="search" id="search">
+      <svg class="mag" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Angebot oder Ort suchen" autocomplete="off" spellcheck="false" aria-label="Angebot oder Ort suchen" aria-autocomplete="list" role="combobox" aria-expanded="false" aria-controls="sres">
+      <button class="clr" id="qclr" aria-label="Suche leeren"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="sres" id="sres" role="listbox" aria-label="Vorschläge"></div>
+    </div>
+  </header>
+
+  <aside class="col" id="col" aria-label="Hilfe finden">
+    <button class="grab" id="grab" aria-label="Liste vergrößern oder verkleinern"><i></i></button>
+    <div class="head" id="head"></div>
+    <div class="scroll" id="scroll">
+      <div class="ask" id="ask"><h1>Welche Hilfe suchen&nbsp;Sie?</h1><p><b id="total">286</b> Standorte der Caritas im Erzbistum Berlin</p></div>
+      <div class="tools" id="tools"></div>
+      <div class="list" id="list"></div>
+    </div>
+    <div class="cta" id="cta"></div>
+    <div class="pfoot"><span id="foot"></span><button id="admbtn">Verwaltung</button></div>
+  </aside>
+  <div class="fade" aria-hidden="true"></div>
+
+  <section aria-label="Karte">
+  <div id="map"></div>
+  <div class="seg over" id="seg" role="group" aria-label="Gebiete">
+    <button data-view="pol" aria-pressed="true">Bezirke und Kreise</button>
+    <button data-view="pf" aria-pressed="false">Pfarreien</button>
+  </div>
+  <div class="ctl">
+    <button id="zin" aria-label="Vergrößern"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="zout" aria-label="Verkleinern"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+    <button id="home" aria-label="Ganzes Erzbistum anzeigen" title="Ganzes Erzbistum"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+
+  </section>
+
+  <div class="sr" id="live" role="status" aria-live="polite"></div>
+  <div class="pickbar" id="pickbar"><span>Tippen Sie auf die Karte, um die Position zu setzen.</span><button id="pickx">Abbrechen</button></div>
+  <div class="adm" id="adm" role="dialog" aria-modal="true" aria-label="Verwaltung"></div>
+  <div class="boot" id="boot">Karte wird geladen …</div>
+</div>

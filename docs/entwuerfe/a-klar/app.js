@@ -621,7 +621,7 @@ let landed = [];
 function moveTo(cam, instant) {
   const dz = Math.abs(cam.zoom - map.getZoom());
   flying = true; root.classList.add('flying');
-  map.once('moveend', () => { flying = false; root.classList.remove('flying'); drawWords(true); landed.splice(0).forEach(f => f()); });
+  map.once('moveend', () => { flying = false; turn(); root.classList.remove('flying'); drawWords(true); landed.splice(0).forEach(f => f()); });
   if (reduceMotion() || instant) map.jumpTo(cam);
   else map.flyTo(Object.assign(cam, { duration: Math.min(880, 480 + dz * 130), curve: 1.2, easing: EASE, essential: true }));
 }
@@ -670,7 +670,7 @@ function setScope(region, district, opt) {
   applyStage();
   if (!isCol()) moveSheet(none ? 'half' : 'fit');
   if (S.district && S.district !== pd) dropPins(opt.camera === false ? 0 : 420);
-  if (opt.camera !== false) { refit(); goCamera(); } else { refit(); drawWords(true); }
+  if (opt.camera !== false) { refit(); goCamera(); } else { refit(); turn(); drawWords(true); }
 }
 function setView(v) {
   if (v === S.view) return;
@@ -715,6 +715,10 @@ function stepUp() { if (S.sticky) closeCard(true); else if (S.district) setScope
 /* manual zooming moves between stages too */
 let settling = false;                    // the frame is changing, not the person
 let nudge = false; const glide = fn => { nudge = true; map.once('moveend', () => { nudge = false; }); fn(); };   // small moves the app makes itself
+/* An area opens and closes at different zooms, and the closing one can lie above the opening one (Berlin opens at 8.2, its own frame closes at 9.1).
+   So a step out also needs the person to have zoomed out since the area opened, and a step in to have zoomed in. */
+let peak = 0, dip = 0; const turn = () => { peak = dip = map.getZoom(); };
+const goesOut = limit => map.getZoom() < Math.max(fitZoom.all - 0.14, Math.min(limit, peak - 0.3)), goesIn = limit => map.getZoom() > Math.max(limit, dip + 0.3);
 let lastPoint = null;                    // where the person zooms; null after buttons and keys
 function freeBox() { const p = padding(), W = P.W, H = P.H; return { l: p.left, t: p.top, r: Math.max(p.left + 40, W - p.right), b: Math.max(p.top + 40, H - p.bottom) }; }
 /* the region or district that fills most of the visible map; the place under the pointer counts extra */
@@ -727,14 +731,16 @@ function areaInView(level) {
 }
 function onUserMoveEnd() {
   if (flying || picking || settling) return;
-  const zm = map.getZoom(), st = stage(), was = S.region + '|' + S.district;
-  if (st === 1 && zm > fitZoom.all + 1.25) { const r = areaInView('region'); if (r) setScope(r, null, { camera: false }); }
+  const zm = map.getZoom(), st = stage(), was = S.region + '|' + S.district; peak = Math.max(peak, zm); dip = Math.min(dip, zm);
+  const home = Math.max(fitZoom.region - 0.8, Math.min(fitZoom.all + 0.12, fitZoom.region - 0.2));   // one long gesture may pass both levels: at the end of the zoom range no further move would come
+  if (st === 1 && goesIn(fitZoom.all + 1.25)) { const r = areaInView('region'); if (r) { setScope(r, null, { camera: false }); const k = zm > fitZoom.region + 1.6 && areaInView('district'); if (k) setScope(null, k, { camera: false }); } }
   else if (st === 2) {
-    if (zm < Math.max(fitZoom.region - 0.8, Math.min(fitZoom.all + 0.12, fitZoom.region - 0.2))) setScope(null, null);   // the overview is one composed picture: the map settles into it
-    else if (zm > fitZoom.region + 1.6) { const k = areaInView('district'); if (k) setScope(null, k, { camera: false }); }
+    if (goesOut(home)) setScope(null, null);   // the overview is one composed picture: the map settles into it
+    else if (goesIn(fitZoom.region + 1.6)) { const k = areaInView('district'); if (k) setScope(null, k, { camera: false }); }
     else { const r = areaInView('region'); if (r && r !== S.region) setScope(r, null, { camera: false }); }
   } else if (st === 3) {
-    if (zm < fitZoom.district - 1.3) setScope(S.region, null, { camera: false });
+    if (goesOut(home)) setScope(null, null);
+    else if (goesOut(fitZoom.district - 1.3)) setScope(S.region, null, { camera: false });
     else { const k = areaInView('district'); if (k && k !== S.district) setScope(null, k, { camera: false, keepCard: true }); }
   }
   if (was === S.region + '|' + S.district) drawWords(true);

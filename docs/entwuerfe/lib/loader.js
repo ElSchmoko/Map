@@ -7,7 +7,7 @@
   var lines = parts[0].split('\n'), row = function (p) { return lines.find(function (l) { return l.indexOf(p) === 0; }); };
   var end = lines.findIndex(function (l) { return l.indexOf('window.BX_GLYPHS=') === 0; });
   var engine = lines.slice(5, end + 1).join('\n');                       // MapLibre, BX_DATA, BX_GLYPHS
-  var css = (0, eval)('(' + row('var BX_CSS=').slice(11).replace(/;\s*$/, '') + ')');
+  var css = JSON.parse(row('var BX_CSS=').slice(11).replace(/;\s*$/, ''));
   var mapCss = css.slice(0, css.indexOf('.bx{'));                        // MapLibre's own styles
   var s = document.createElement('script');
   s.textContent = '(function(){var BX_DX_URL="",BX_SRC="",BX_BASE=' + JSON.stringify(docs) + ',BX_DRAFT=' + JSON.stringify(draft) + ',BX_WORKER_FILE="bistumsexplorer-worker.js";\n' +
