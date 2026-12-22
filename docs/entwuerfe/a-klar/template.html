@@ -1,0 +1,54 @@
+<div class="bx" data-stage="1" data-size="wide" data-layout="col" data-sec="cats">
+  <div id="map" role="region" aria-label="Kartenausschnitt"></div>
+  <div class="ann" id="ann"></div>
+  <div class="tip" id="tip"></div>
+
+  <header class="top" id="top">
+    <span class="kick">Bistumsexplorer</span>
+    <div class="seg" id="seg" role="group" aria-label="Gebiete anzeigen nach">
+      <button data-view="pol" aria-pressed="true"><span class="long">Bezirke und Kreise</span><span class="short">Bezirke</span></button>
+      <button data-view="pf" aria-pressed="false">Pfarreien</button>
+    </div>
+    <a id="dxlink" hidden>Datenexplorer (Entwurf)</a>
+    <button id="admbtn">Verwaltung</button>
+  </header>
+
+  <main class="side" id="side">
+    <div class="mast" id="mast">
+      <nav class="crumb" id="crumb" aria-label="Zurück"></nav>
+      <div class="mline"><h1 id="stitle" tabindex="-1"><span>Caritas im Erzbistum Berlin</span><i>.</i></h1><p class="dek" id="dek"></p></div>
+    </div>
+    <aside class="panel" id="panel" aria-label="Suche, Angebote und Standorte">
+      <div class="hold" id="hold">
+        <button class="grab" id="grab" aria-label="Liste öffnen oder schließen"><i></i></button>
+        <div class="search" id="search">
+          <svg class="mag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.7-3.7"/></svg>
+          <input id="q" type="search" placeholder="Angebot oder Ort suchen" autocomplete="off" spellcheck="false" aria-label="Angebot oder Ort suchen" aria-autocomplete="list" role="combobox" aria-expanded="false" aria-controls="sres">
+          <button class="clr" id="qclr" aria-label="Suche leeren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div class="chosen" id="chosen"></div>
+        <div class="ptabs" id="ptabs" role="tablist" aria-label="Bereiche"></div>
+      </div>
+      <div class="body" id="body">
+        <div class="sres" id="sres" role="listbox" aria-label="Suchergebnisse"></div>
+        <div class="sec cats" id="cats" role="tabpanel" aria-label="Angebote"></div>
+        <div class="sec areas" id="areas" role="tabpanel" aria-label="Gebiete"></div>
+        <div class="sec list" id="list" role="tabpanel" aria-label="Standorte"></div>
+        <div class="bfoot" id="bfoot"></div>
+      </div>
+      <button class="show" id="show" hidden></button>
+      <section class="card" id="card" aria-labelledby="cardt" inert><div class="chead" id="chead"></div><div class="cbody" id="cbody"></div></section>
+    </aside>
+  </main>
+
+  <button class="loc" id="home" aria-label="Ganzes Erzbistum anzeigen" title="Ganzes Erzbistum"></button>
+  <div class="ctl" id="ctl">
+    <button class="zoom" id="zin" aria-label="Vergrößern"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="zoom" id="zout" aria-label="Verkleinern"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+  </div>
+
+  <div class="sr" id="live" role="status" aria-live="polite"></div>
+  <div class="pickbar" id="pickbar"><span>Tippen Sie auf die Karte, um die Position zu setzen.</span><button id="pickx">Abbrechen</button></div>
+  <div class="adm" id="adm" role="dialog" aria-modal="true" aria-label="Verwaltung"></div>
+  <div class="boot" id="boot">Karte wird geladen …</div>
+</div>

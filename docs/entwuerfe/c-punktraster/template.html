@@ -1,0 +1,54 @@
+<div class="bx" data-stage="1" data-size="wide" data-ptab="cats">
+  <div id="map"></div>
+  <div class="veil" aria-hidden="true"></div>
+  <svg id="wires" aria-hidden="true"></svg>
+  <div id="over" role="region" aria-label="Gebiete auf der Karte"></div>
+  <div class="tip" id="tip"></div>
+
+  <div class="col" id="col">
+    <header class="head" id="head">
+      <button class="back" id="crumb" hidden><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg><span></span></button>
+      <h2 id="stitle" tabindex="-1"><b id="num"></b><span class="say"><span id="pre"></span><span id="what"></span><span id="where"></span></span></h2>
+    </header>
+    <aside class="panel" id="panel" aria-label="Suche, Angebote und Listen">
+      <div class="handle" id="handle">
+        <button class="grab" id="grab" aria-label="Liste öffnen oder schließen"><i></i></button>
+        <div class="find">
+          <div class="search" id="search">
+            <svg class="mag" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+            <input id="q" type="search" placeholder="Angebot oder Ort suchen" autocomplete="off" spellcheck="false" aria-label="Angebot oder Ort suchen" aria-autocomplete="list" role="combobox" aria-expanded="false" aria-controls="sres">
+            <button class="clr" id="qclr" aria-label="Suche leeren"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+          </div>
+          <button class="tolist" id="tolist" hidden></button>
+        </div>
+      </div>
+      <div class="sno" id="sno"></div>
+      <div class="sres" id="sres" role="listbox" aria-label="Vorschläge"></div>
+      <div class="tabrow" id="tabrow"><div class="ptabs" id="ptabs" role="tablist">
+        <button data-tab="cats" role="tab" aria-selected="true" aria-controls="cats">Angebote</button>
+        <button data-tab="list" role="tab" aria-selected="false" aria-controls="list" tabindex="-1" id="listtab"></button>
+      </div><div class="view" id="view" role="group" aria-label="Gebiete nach">
+        <button data-view="pol" aria-pressed="true">Bezirke</button><button data-view="pf" aria-pressed="false">Pfarreien</button>
+      </div></div>
+      <div class="rail" id="chips" role="group" aria-label="Angebote" data-nodrag></div>
+      <div class="cats scroll" id="cats" role="tabpanel" aria-label="Angebote"></div>
+      <div class="scope">
+        <div class="list scroll" id="list" role="tabpanel" aria-label="Gebiete und Standorte"></div>
+      </div>
+      <div class="pfoot" id="pfoot"><button id="admbtn" title="Verwaltung"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7.2 19.7l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.3 7.2l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Verwaltung</button></div>
+    </aside>
+  </div>
+
+  <div class="ctl">
+    <button id="home" aria-label="Ganzes Erzbistum anzeigen" title="Ganzes Erzbistum"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="zoom" id="zout" aria-label="Verkleinern"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+    <button class="zoom" id="zin" aria-label="Vergrößern"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>
+  </div>
+  <div class="srcw" id="srcw" role="region" aria-label="Quellen"><button id="srcb" aria-label="Quellen der Karte" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.500v.01"/></svg></button><span id="src"></span></div>
+
+  <div class="card" id="card" role="dialog" aria-label="Standort" inert></div>
+  <div class="sr" id="live" role="status" aria-live="polite"></div>
+  <div class="pickbar" id="pickbar"><span>Tippen Sie auf die Karte, um die Position zu setzen.</span><button id="pickx">Abbrechen</button></div>
+  <div class="adm" id="adm" role="dialog" aria-modal="true" aria-label="Verwaltung"></div>
+  <div class="boot" id="boot">Karte wird geladen …</div>
+</div>
