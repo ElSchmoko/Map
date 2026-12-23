@@ -435,7 +435,7 @@ function cutOf(f) {                      // the world without one area
 }
 /* Round an open district its neighbours stay faintly visible: "cut" is a thin veil there, and this picture of the distance
    to the district whitens it further until nothing is left. Beyond the picture "far" is plain white. */
-const NEAR = 0.5, REACH = 0.42;          // how much shows at the border, and how far it reaches (share of the district's size)
+const NEAR = 0.5, REACH = 0.21;          // how much shows at the border, and how far it reaches (share of the district's size)
 const latOf = y => Math.atan(Math.exp(y * Math.PI / 180)) * 360 / Math.PI - 90;
 function fadeOf(f) {
   const N = 256, g = f.geometry, b = f.properties.bbox, y0 = -mercY(b[1]), y1 = -mercY(b[3]), reach = REACH * Math.sqrt((b[2] - b[0]) * (y1 - y0)), pad = reach * 1.08;
@@ -1502,8 +1502,10 @@ async function boot() {
   const prov = await resolveProvider();
   const bb = BB;
   renderHead(); renderPanel(); moveSheet('fit', true);
-  map = new maplibregl.Map({ trackResize: false, locale: { 'CooperativeGesturesHandler.WindowsHelpText': 'Zum Zoomen Strg gedrückt halten und scrollen', 'CooperativeGesturesHandler.MacHelpText': 'Zum Zoomen ⌘ gedrückt halten und scrollen', 'CooperativeGesturesHandler.MobileHelpText': 'Karte mit zwei Fingern bewegen', 'Map.Title': 'Karte. Alle Standorte stehen auch in der Liste.' }, container: $('#map'), style: baseStyle(prov), bounds: [[bb[0], bb[1]], [bb[2], bb[3]]], fitBoundsOptions: { padding: padding() },
-    attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxZoom: 17, renderWorldCopies: false, fadeDuration: 200, cooperativeGestures: embedded });
+  map = new maplibregl.Map({ trackResize: false, locale: { 'CooperativeGesturesHandler.WindowsHelpText': 'Zum Zoomen Strg gedrückt halten und scrollen', 'CooperativeGesturesHandler.MacHelpText': 'Zum Zoomen ⌘ gedrückt halten und scrollen', 'Map.Title': 'Karte. Alle Standorte stehen auch in der Liste.' }, container: $('#map'), style: baseStyle(prov), bounds: [[bb[0], bb[1]], [bb[2], bb[3]]], fitBoundsOptions: { padding: padding() },
+    attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxZoom: 17, renderWorldCopies: false, fadeDuration: 200, cooperativeGestures: false });
+  // inside another page the wheel keeps scrolling that page (Ctrl zooms); one finger always moves the map
+  if (embedded) { const g = map.cooperativeGestures, c = map.getContainer(); c.addEventListener('wheel', () => g.enable(), { capture: true, passive: true }); for (const t of ['touchstart', 'pointerdown']) c.addEventListener(t, () => g.disable(), { capture: true, passive: true }); }
   map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
   map.getCanvasContainer().append($('#ann'));   // words are part of the map: wheel and drag reach it through them
   attribution();

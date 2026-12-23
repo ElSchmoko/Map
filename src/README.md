@@ -31,7 +31,7 @@ Bereiche, Angebote, Zeichen, Reihenfolge und Suchwörter werden in der Verwaltun
 ## Einbinden
 - **Intranet (SharePoint):** Code aus Verwaltung → Einbinden in ein Webpart für eigenen Code. Liest die Listen direkt, Änderungen sind sofort da. Eine ältere Standortliste braucht die Spalte `Haus`: Einrichtung → Einrichtung ergänzen.
 - **Öffentliche Website:** Sie hat keinen Zugriff auf SharePoint und liest `standorte.json` (`data-daten`). Die Datei wird unter Einbinden heruntergeladen und **nach jeder Änderung von Hand ersetzt**. Fehlt sie, steht dort eine Meldung, keine Beispieldaten. `docs/website.html` ist die Seite für ein iFrame.
-- In einer fremden Seite rollen Mausrad und ein Finger weiter die Seite. Zoomen: Strg und Rad, zwei Finger oder die Knöpfe.
+- Ein Finger bewegt immer die Karte, zwei Finger zoomen. In einer fremden Seite rollt das Mausrad weiter die Seite; Zoomen mit Strg und Rad oder den Knöpfen.
 
 ## Sicherung
 - **Ein Eintrag:** Der Versionsverlauf der Listen hält jede Änderung fest (wer, wann, was). „Einrichten“ schaltet ihn ein, „Frühere Fassungen“ im Formular eines Dienstes führt hin. Gelöschtes liegt 93 Tage im Papierkorb der Website.
