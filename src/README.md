@@ -4,6 +4,8 @@ Gestaltung „Klar“, seit Dezember 2026 die Fassung der Anwendung. Aus diesem 
 
     python3 src/build.py
 
+`docs/demo.html` ist die Vorführseite für GitHub Pages: Beispieldaten, Verwaltung offen, Änderungen bleiben im eigenen Browser.
+
 Danach `docs/` mit `python3 -m http.server` ansehen. Nie `docs/bistumsexplorer.js` von Hand ändern: Der nächste Bau überschreibt alles nach der Zeile `window.BX_GLYPHS`. Die Zeilen davor (Karten-Engine, Grenzen, Kartenschrift) übernimmt der Bau aus der vorhandenen Datei.
 
 | Datei | Inhalt |
