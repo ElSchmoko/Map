@@ -217,7 +217,7 @@
 .bx .aw .nm{margin-top:4px;line-height:1.2;font-weight:500;color:var(--ink2)}
 .bx .aw:hover .nm,.bx .aw.hot .nm{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .bx .nb{height:36px;padding:0 12px;font-size:16px;color:var(--mute)}
-.bx .nb.s{height:18px;padding:0;font-size:14px;line-height:18px}
+.bx .nb.s{text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff;height:18px;padding:0;font-size:14px;line-height:18px}
 .bx .nb:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .bx .pw,.bx .qw{line-height:1.2;text-shadow:0 0 2px var(--soft),0 0 2px var(--soft),0 0 4px var(--soft),0 0 4px var(--soft)}
 .bx .pw{font-weight:500}

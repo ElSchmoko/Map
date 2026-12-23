@@ -406,7 +406,7 @@ const GEOM = (() => {
     FINE.d[v] = idx(FINE[v].features); FINE.r[v] = idx(FINE[v + '-reg'].features);
   }
   /* the borders between an area's neighbours, without its own */
-  const around = (v, key) => { const s = SET[v].berlin.keys.includes(key) ? SET[v].berlin : SET[v].other, k = s.keys.indexOf(key), rr = i => src(v).find(f => f.properties.key === s.keys[i]).properties.region, own = rr(k); return feat({ type: 'MultiLineString', coordinates: s.arcs.filter(a => a.l >= 0 && a.r >= 0 && a.l !== k && a.r !== k && rr(a.l) === own && rr(a.r) === own).map(a => a.c) }); };
+  const around = (v, key) => { const s = SET[v].berlin.keys.includes(key) ? SET[v].berlin : SET[v].other, k = s.keys.indexOf(key); return feat({ type: 'MultiLineString', coordinates: s.arcs.filter(a => a.l !== k && a.r !== k).map(a => a.c) }); };
   /* the borders inside a region, without its outer edge */
   const within = (v, region) => { const s = region === 'berlin' ? SET[v].berlin : SET[v].other, rr = i => i < 0 ? '' : src(v).find(f => f.properties.key === s.keys[i]).properties.region; return feat({ type: 'MultiLineString', coordinates: s.arcs.filter(a => rr(a.l) === region && rr(a.r) === region).map(a => a.c) }); };
   return { OV, BLOB, FINE, around, within };
@@ -433,16 +433,42 @@ function cutOf(f) {                      // the world without one area
   for (const p of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) rings.push(p[0]);
   return { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: [rings].concat(g.coordinates.flatMap(p => p.slice(1).map(r => [r]))) } };   // Berlin inside Brandenburg is outside too
 }
+/* Round an open district its neighbours stay faintly visible: "cut" is a thin veil there, and this picture of the distance
+   to the district whitens it further until nothing is left. Beyond the picture "far" is plain white. */
+const NEAR = 0.5, REACH = 0.42;          // how much shows at the border, and how far it reaches (share of the district's size)
+const latOf = y => Math.atan(Math.exp(y * Math.PI / 180)) * 360 / Math.PI - 90;
+function fadeOf(f) {
+  const N = 256, g = f.geometry, b = f.properties.bbox, y0 = -mercY(b[1]), y1 = -mercY(b[3]), reach = REACH * Math.sqrt((b[2] - b[0]) * (y1 - y0)), pad = reach * 1.08;
+  const X = b[0] - pad, Y = y1 + pad, W = b[2] - b[0] + 2 * pad, H = y1 - y0 + 2 * pad, q = Math.max(W, H) / N, w = Math.ceil(W / q), hh = Math.ceil(H / q);
+  const c = document.createElement('canvas'); c.width = w; c.height = hh; const x = c.getContext('2d', { willReadFrequently: true }); x.beginPath();
+  for (const p of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) for (const ring of p) { ring.forEach((a, i) => x[i ? 'lineTo' : 'moveTo']((a[0] - X) / q, (Y + mercY(a[1])) / q)); x.closePath(); }
+  x.fill('evenodd'); const im = x.getImageData(0, 0, w, hh), d = new Float64Array(w * hh); for (let i = 0; i < d.length; i++) d[i] = im.data[i * 4 + 3] > 127 ? 0 : 1e9;
+  // squared distance to the district, exact, first along the columns, then along the rows (Felzenszwalb)
+  const pass = (o, step, n) => { const v = [0], z = [-Infinity, Infinity], F = new Float64Array(n); for (let i = 0; i < n; i++) F[i] = d[o + i * step]; let k = 0;
+    for (let i = 1; i < n; i++) { let t; while ((t = (F[i] + i * i - F[v[k]] - v[k] * v[k]) / (2 * i - 2 * v[k])) <= z[k]) k--; v[++k] = i; z[k] = t; z[k + 1] = Infinity; }
+    k = 0; for (let i = 0; i < n; i++) { while (z[k + 1] < i) k++; d[o + i * step] = (i - v[k]) * (i - v[k]) + F[v[k]]; } };
+  for (let i = 0; i < w; i++) pass(i, w, hh); for (let i = 0; i < hh; i++) pass(i * w, 1, w);
+  for (let i = 0; i < d.length; i++) { const t = Math.min(1, Math.sqrt(d[i]) * q / reach); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = Math.round(255 * (1 - (1 - t) ** 1.6)); }
+  x.putImageData(im, 0, 0);
+  const box = m => [[X + m, latOf(Y - m)], [X + w * q - m, latOf(Y - m)], [X + w * q - m, latOf(Y - hh * q + m)], [X + m, latOf(Y - hh * q + m)]], hole = box(2 * q);
+  return { canvas: c, coordinates: box(0), far: cutOf({ geometry: { type: 'Polygon', coordinates: [hole.concat([hole[0]])] } }) };
+}
+function drawFade() {
+  if (map.getLayer('fade')) map.removeLayer('fade'); if (map.getSource('fade')) map.removeSource('fade');
+  const f = S.district && fadeOf(areaShape()); map.getSource('far').setData(f ? f.far : fcOf()); if (!f) return;
+  map.addSource('fade', { type: 'canvas', canvas: f.canvas, coordinates: f.coordinates, animate: false });
+  map.addLayer({ id: 'fade', type: 'raster', source: 'fade', paint: { 'raster-fade-duration': 0 } }, 'far');
+}
 function baseStyle(prov) {
   const z = (...a) => ['interpolate', ['linear'], ['zoom'], ...a];
   const K = ['get', 'kind'], KD = ['get', 'kind_detail'], lit = a => ['literal', a], T = Tiles.ok;
   const gj = data => ({ type: 'geojson', data, tolerance: 0.06 });   // keep the round corners
   const src = {
-    pol: gj(FINE.pol), pf: gj(FINE.pf), land: gj(OV[S.view].outline), cut: gj(fcOf()),
+    pol: gj(FINE.pol), pf: gj(FINE.pf), land: gj(OV[S.view].outline), cut: gj(fcOf()), far: gj(fcOf()), all: gj(OV[S.view].outline),
     locs: gj(locFC()), ovd: gj(dotFC()), nb: gj(fcOf()), act: gj(actFC()),
   };
   for (const v of ['pol', 'pf']) { src['ov-' + v] = gj(OV[v].regions); src['ov-' + v + '-b'] = gj(fcOf(BLOB[v])); src['ov-' + v + '-l'] = gj(fcOf(OV[v].lines)); src['ov-' + v + '-r'] = gj(fcOf(OV[v].regLines)); }
-  const L = [{ id: 'bg', type: 'background', paint: { 'background-color': BG } }, { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': LAND } }];
+  const L = [{ id: 'bg', type: 'background', paint: { 'background-color': BG } }, { id: 'land-nb', type: 'fill', source: 'all', paint: { 'fill-color': LAND, 'fill-opacity': 0 } }, { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': LAND } }];
   const style = { version: 8, sources: src, layers: L, glyphs: 'bxg://{fontstack}/{range}.pbf', transition: { duration: 300, delay: 0 } };
   S.base = [];                     // [layer id, opacity property, strength at stage 1, 2, 3]
   const add = (layer, prop, k1, k2, k3) => { layer.paint = Object.assign({ [prop]: 0 }, layer.paint); L.push(layer); const cp = prop === 'fill-opacity' ? 'fill-color' : 'line-color'; S.base.push([layer.id, prop, k1, k2 == null ? 1 : k2, k3 == null ? 1 : k3, cp, layer.paint[cp]]); };
@@ -496,7 +522,10 @@ function baseStyle(prov) {
     L.push({ id: v + '-ov-fill', type: 'fill', source: 'ov-' + v, layout: vis, paint: { 'fill-color': INK, 'fill-opacity': hot(0.06, 0) } },
       { id: v + '-d-fill', type: 'fill', source: v, layout: vis, paint: { 'fill-color': INK, 'fill-opacity': hot(0.06, 0) } });
   }
+  L.push({ id: 'nb-line', type: 'line', source: 'nb', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#e2dedb', 'line-width': 1 } });
   L.push({ id: 'cut', type: 'fill', source: 'cut', paint: { 'fill-color': BG, 'fill-antialias': false, 'fill-opacity': 1 } });
+  L.push({ id: 'loc-nb', type: 'circle', source: 'locs', filter: ['==', ['get', 'id'], '_'], paint: { 'circle-radius': 3.5, 'circle-color': RED, 'circle-opacity': NEAR, 'circle-stroke-width': 0 } });
+  L.push({ id: 'far', type: 'fill', source: 'far', paint: { 'fill-color': BG, 'fill-antialias': false } });
   for (const v of ['pol', 'pf']) {
     const vis = { visibility: S.view === v ? 'visible' : 'none', 'line-join': 'round', 'line-cap': 'round' };
     L.push(
@@ -504,7 +533,6 @@ function baseStyle(prov) {
       { id: v + '-ov-r', type: 'line', source: 'ov-' + v + '-r', layout: vis, paint: { 'line-color': '#a39d99', 'line-width': 1.2 } },
       { id: v + '-ov-berlin', type: 'fill', source: 'ov-' + v + '-b', layout: { visibility: vis.visibility }, paint: { 'fill-color': hot(RED_D, RED) } });
   }
-  L.push({ id: 'nb-line', type: 'line', source: 'nb', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#e2dedb', 'line-width': 1 } });
   L.push({ id: 'edge', type: 'line', source: 'land', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': LINE, 'line-width': 1.5 } });
   const none = ['==', ['get', 'id'], '_'], live = ['case', ['boolean', ['feature-state', 'off'], false], 0, 1], T0 = { duration: 0, delay: 0 };
   L.push(
@@ -700,15 +728,16 @@ function applyStage() {
   }
   for (const id of S.providerLayers) map.getLayer(id) && map.setLayoutProperty(id, 'visibility', provOn ? 'visible' : 'none');
   if (map.getLayer('o-road-name')) map.setLayoutProperty('o-road-name', 'visibility', st === 3 && !provOn ? 'visible' : 'none');
-  // the open area is cut out of the page: white all around it
-  map.getSource('land').setData(areaShape()); if (st > 1) map.getSource('cut').setData(cutOf(areaShape())); op('cut', 'fill-opacity', st > 1 ? 1 : 0);
+  // the open area is cut out of the page: white all around it, a district fades into its neighbours
+  map.getSource('land').setData(areaShape()); if (st > 1) map.getSource('cut').setData(cutOf(areaShape())); op('cut', 'fill-opacity', st === 3 ? 1 - NEAR : st > 1 ? 1 : 0);
+  op('land-nb', 'fill-opacity', st === 3 ? 1 : 0); map.getSource('all').setData(OV[v].outline); drawFade();
   op('edge', 'line-width', slim ? 1.25 : P.W > 1700 ? 1.8 : 1.5);
   op(v + '-ov-l', 'line-opacity', st === 1 ? 1 : 0); op(v + '-ov-r', 'line-opacity', st === 1 ? 1 : 0); op(v + '-ov-berlin', 'fill-opacity', st === 1 ? 1 : 0);
   op(v + '-ov-r', 'line-width', slim ? 1 : 1.2); op(v + '-ov-l', 'line-width', slim ? 0.8 : 1);
   const few = nPlaces(visibleLocs().filter(l => l._r[v] === 'berlin')) <= FEW();
   op(v + '-ov-berlin', 'fill-color', few ? ['case', ['boolean', ['feature-state', 'hover'], false], '#f6d3cf', '#fae3e0'] : ['case', ['boolean', ['feature-state', 'hover'], false], RED_D, RED]);
-  map.getSource('nb').setData(st === 2 ? GEOM.within(v, S.region) : st === 3 && !slim ? GEOM.around(v, S.district) : fcOf());
-  op('nb-line', 'line-color', st === 2 ? '#bdb7b4' : '#e2dedb'); op('nb-line', 'line-width', st === 2 ? slim ? 1 : 1.25 : 1);
+  map.getSource('nb').setData(st === 2 ? GEOM.within(v, S.region) : st === 3 ? GEOM.around(v, S.district) : fcOf());
+  op('nb-line', 'line-color', st === 2 ? '#bdb7b4' : '#8f8985'); op('nb-line', 'line-width', st === 2 ? slim ? 1 : 1.25 : 1);
   updateLocLayers(); renderHead(); renderPanel(); clearHover(); drawLocator();
   say(scopeName() + ', ' + plural(countIn(), 'Standort', 'Standorte'));
 }
@@ -796,7 +825,7 @@ function updateLocLayers() {
   const st = stage(), none = ['==', ['get', 'id'], '_'], inDist = ['==', ['get', 'd'], S.district || '_'], multi = ['>', ['get', 'n'], 1];
   // Berlin's 214 stand as one shape; single dots only where few enough to be read
   map.getSource('ovd').setData(dotFC()); map.setPaintProperty('loc-ov', 'circle-radius', st === 1 ? (small() ? 2.5 : 3.5) : small() ? 3 : 4.5);
-  map.setFilter('loc-pins-in', st === 3 ? inDist : none); map.setFilter('loc-n', st === 3 ? ['all', inDist, multi] : none);
+  map.setFilter('loc-pins-in', st === 3 ? inDist : none); map.setFilter('loc-nb', st === 3 ? ['!=', ['get', 'd'], S.district] : none); map.setPaintProperty('loc-nb', 'circle-radius', small() ? 2.75 : 3.5); map.setFilter('loc-n', st === 3 ? ['all', inDist, multi] : none);
   calmPins(); map.getSource('act').setData(actFC());
 }
 function calmPins() {                      // while one location is open, the others step back
