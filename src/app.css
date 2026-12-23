@@ -481,6 +481,13 @@
 .bx .adm .yes{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ctrl);display:grid;place-items:center}
 .bx .adm .yes.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .bx .adm .yes svg{width:14px;height:14px}
+.bx .adm .yes.no{border-color:var(--red);border-width:2px}
+.bx .adm .hint+div>.rows,.bx .adm .hint+div+.tools{margin-top:16px}
+.bx .adm .brow{display:flex;align-items:center;gap:16px;padding:10px 0}
+.bx .adm .brow .t{flex:1;min-width:0}
+.bx .adm .brow b{display:block;font-weight:600;overflow-wrap:anywhere}
+.bx .adm .brow small{display:block;font-size:14px;line-height:20px;color:var(--mute);overflow-wrap:anywhere}
+.bx .adm .ver{display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:var(--ink2);text-underline-offset:4px}
 .bx .adm .colsl{margin-top:12px;border-top:1px solid var(--line)}
 .bx .adm .colsl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .bx .adm .colsl dt{font-weight:500}

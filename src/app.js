@@ -6,11 +6,11 @@ function BX_START(root, USERCFG) {
 /* ------------------------------------------------------------------ config */
 const CONFIG = Object.assign({
   adminEnabled: true,
-  sharepoint: { siteUrl: '', locationsList: 'Bistumsexplorer Standorte', settingsList: 'Bistumsexplorer Einstellungen' },
+  sharepoint: { siteUrl: '', locationsList: 'Bistumsexplorer Standorte', settingsList: 'Bistumsexplorer Einstellungen', backupList: 'Bistumsexplorer Sicherungen' },
   geocoder: 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=de&q={q}',
   tilesUrl: (typeof BX_BASE === 'string' ? BX_BASE : '') + 'tiles/',   // folder with the bundled OpenStreetMap tiles; optional
 }, window.BX_CONFIG || {}, USERCFG || {});
-CONFIG.sharepoint = Object.assign({ siteUrl: '', locationsList: 'Bistumsexplorer Standorte', settingsList: 'Bistumsexplorer Einstellungen' }, (window.BX_CONFIG || {}).sharepoint, (USERCFG || {}).sharepoint);
+CONFIG.sharepoint = Object.assign({ siteUrl: '', locationsList: 'Bistumsexplorer Standorte', settingsList: 'Bistumsexplorer Einstellungen', backupList: 'Bistumsexplorer Sicherungen' }, (window.BX_CONFIG || {}).sharepoint, (USERCFG || {}).sharepoint);
 
 const BUILTIN_PROVIDERS = [
   { id: 'auto', name: 'Automatisch', type: 'auto', builtin: true,
@@ -167,7 +167,7 @@ const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSO
              del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
 
 const Store = {
-  mode: 'local', error: '', canEdit: false, isEditor: false,
+  mode: 'local', error: '', _setOk: false, _setErr: '', canEdit: false, isEditor: false,
   cfg: Object.assign({}, CONFIG.sharepoint, LS.get('bx.sp', {})),
   siteUrl() {
     if (this.cfg.siteUrl) return this.cfg.siteUrl.replace(/\/$/, '');
@@ -182,7 +182,7 @@ const Store = {
     opt = opt || {};
     const headers = Object.assign({ Accept: 'application/json;odata=nometadata' }, opt.headers || {});
     if (opt.method && opt.method !== 'GET') {
-      headers['Content-Type'] = 'application/json;odata=nometadata';
+      headers['Content-Type'] = opt.type || 'application/json;odata=nometadata';
       if (!this._digest || Date.now() > this._digestExp) {
         const r = await fetch(this.siteUrl() + '/_api/contextinfo', { method: 'POST', headers: { Accept: 'application/json;odata=nometadata' }, credentials: 'include' });
         if (!r.ok) throw new Error('Anmeldung fehlgeschlagen (' + r.status + ')');
@@ -191,7 +191,7 @@ const Store = {
       headers['X-RequestDigest'] = this._digest;
     }
     const r = await fetch(/^https?:/.test(path) ? path : this.siteUrl() + path, Object.assign({ credentials: 'include' }, opt, { headers }));
-    if (!r.ok) { let t = ''; try { t = (await r.json())['odata.error'].message.value; } catch (e) {} throw new Error(t || 'SharePoint antwortet mit ' + r.status); }
+    if (!r.ok) { let t = ''; try { t = (await r.json())['odata.error'].message.value; } catch (e) {} throw Object.assign(new Error(t || 'SharePoint antwortet mit ' + r.status), { status: r.status }); }
     return r.status === 204 ? null : r.json().catch(() => null);
   },
   list(name) { return "/_api/web/lists/getbytitle('" + encodeURIComponent(name.replace(/'/g, "''")) + "')"; },
@@ -222,7 +222,7 @@ const Store = {
     try {
       const j = await this.sp(this.list(this.cfg.locationsList) + '?$select=Id,EffectiveBasePermissions'); this.mode = 'sharepoint';
       try { this.fields = new Set((await this.sp(this.list(this.cfg.locationsList) + '/fields?$select=InternalName')).value.map(f => f.InternalName)); } catch (e) { this.fields = null; }
-      const low = j && j.EffectiveBasePermissions ? Number(j.EffectiveBasePermissions.Low) : NaN;
+      const low = j && j.EffectiveBasePermissions ? Number(j.EffectiveBasePermissions.Low) : NaN; this.listId = j && j.Id;
       this.canEdit = !isNaN(low) && (low & 4) !== 0;   // EditListItems on the list itself
     }
     catch (e) { this.error = e.message; }
@@ -237,6 +237,7 @@ const Store = {
   },
   async saveLocation(l, all) {
     if (this.mode === 'sharepoint') {
+      await this.before();
       if (l.spId) await this.sp(this.list(this.cfg.locationsList) + '/items(' + l.spId + ')', { method: 'POST', headers: { 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }, body: JSON.stringify(this.toItem(l)) });
       else { const j = await this.sp(this.list(this.cfg.locationsList) + '/items', { method: 'POST', body: JSON.stringify(this.toItem(l)) }); l.spId = j.Id; l.id = 'sp-' + j.Id; }
       return;
@@ -244,21 +245,23 @@ const Store = {
     if (!LS.set('bx.locations', all.map(clean))) throw new Error('Speichern im Browser nicht möglich.');
   },
   async deleteLocation(l, all) {
-    if (this.mode === 'sharepoint') return this.sp(this.list(this.cfg.locationsList) + '/items(' + l.spId + ')', { method: 'POST', headers: { 'IF-MATCH': '*', 'X-HTTP-Method': 'DELETE' } });
+    if (this.mode === 'sharepoint') { await this.before(); return this.sp(this.list(this.cfg.locationsList) + '/items(' + l.spId + ')', { method: 'POST', headers: { 'IF-MATCH': '*', 'X-HTTP-Method': 'DELETE' } }); }
     if (!LS.set('bx.locations', all.map(clean))) throw new Error('Speichern im Browser nicht möglich.');
   },
   async loadSettings() {
     if (this.mode === 'sharepoint') {
       try {
-        const j = await this.sp(this.list(this.cfg.settingsList) + "/items?$filter=Title eq 'config'&$top=1");
-        if (j.value[0]) { this._setId = j.value[0].Id; return JSON.parse(j.value[0].Wert || '{}'); }
-      } catch (e) { this.error = 'Einstellungsliste: ' + e.message; }
+        const j = await this.sp(this.list(this.cfg.settingsList) + "/items?$filter=Title eq 'config'&$top=1"); this._setOk = true;
+        if (j.value[0]) { this._setId = j.value[0].Id; this._setErr = ''; return JSON.parse(j.value[0].Wert || '{}'); } this._setErr = '';
+      } catch (e) { this.error = 'Einstellungsliste: ' + e.message; this._setErr = e.status === 404 ? '' : e.message; this._setOk = false; }
       return {};
     }
     return this.mode === 'file' ? this.file.settings || {} : LS.get('bx.settings', {});
   },
   async saveSettings(s) {
     if (this.mode === 'sharepoint') {
+      if (this._setErr) throw new Error('Die Einstellungen ließen sich beim Öffnen nicht lesen (' + this._setErr + '). Damit nichts überschrieben wird, bitte die Seite neu laden.');
+      await this.before();
       const body = JSON.stringify({ Title: 'config', Wert: JSON.stringify(s) });
       if (this._setId) await this.sp(this.list(this.cfg.settingsList) + '/items(' + this._setId + ')', { method: 'POST', headers: { 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }, body });
       else this._setId = (await this.sp(this.list(this.cfg.settingsList) + '/items', { method: 'POST', body })).Id;
@@ -266,10 +269,10 @@ const Store = {
     }
     if (!LS.set('bx.settings', s)) throw new Error('Speichern im Browser nicht möglich.');
   },
+/*@ sicherung.js */
   async provision() {
     const mk = async (title, fields) => {
-      try { await this.sp(this.list(title) + '?$select=Id'); }
-      catch (e) { await this.sp('/_api/web/lists', { method: 'POST', body: JSON.stringify({ Title: title, BaseTemplate: 100 }) }); }
+      await this.ensureList(title, 100);
       const have = (await this.sp(this.list(title) + '/fields?$select=InternalName')).value.map(f => f.InternalName);
       for (const [n, type, extra] of fields) if (!have.includes(n))
         await this.sp(this.list(title) + '/fields/createfieldasxml', { method: 'POST', body: JSON.stringify({ parameters: { SchemaXml: `<Field Type="${type}" Name="${n}" StaticName="${n}" DisplayName="${n}" ${extra || ''}/>`, Options: 24 } }) });
@@ -280,9 +283,15 @@ const Store = {
     };
     await mk(this.cfg.locationsList, SP_FIELDS);
     await mk(this.cfg.settingsList, [['Wert', 'Note', 'RichText="FALSE" NumLines="20"']]);
+    await this.ensureList(this.cfg.backupList, 101);
     try { this.fields = new Set((await this.sp(this.list(this.cfg.locationsList) + '/fields?$select=InternalName')).value.map(f => f.InternalName)); } catch (e) {}
+    this.bak.day = '';
   },
 };
+const today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
+const BACKUP_NAME = /^bistumsexplorer-(\d{4}-\d\d-\d\d)(?:-(\d\d)(\d\d)-([a-z-]+))?\.json$/;
+const backupName = label => 'bistumsexplorer-' + today() + (label ? '-' + new Date().toTimeString().slice(0, 5).replace(':', '') + '-' + label : '') + '.json';
+const backupData = (locations, settings) => ({ art: 'bistumsexplorer-sicherung', stand: new Date().toISOString(), settings, locations: locations.map(l => { const o = clean(l); delete o.demo; return o; }) });
 const SP_FIELDS = [['Kategorien', 'Note', 'RichText="FALSE"'], ['Strasse', 'Text'], ['PLZ', 'Text'], ['Ort', 'Text'], ['Haus', 'Text'], ['Adresszusatz', 'Text'], ['Telefon', 'Text'], ['EMailAdresse', 'Text'],
   ['Website', 'Text'], ['Oeffnungszeiten', 'Text'], ['Beschreibung', 'Note', 'RichText="FALSE"'], ['Lat', 'Number', 'Decimals="6"'], ['Lng', 'Number', 'Decimals="6"'], ['Aktiv', 'Boolean']];
 const clean = l => { const o = {}; for (const k in l) if (k[0] !== '_') o[k] = l[k]; return o; };
@@ -342,17 +351,20 @@ maplibregl.addProtocol('bxg', async params => {
   return { data: new ArrayBuffer(0) };
 });
 
-/* the map renderer's worker: a file next to the script (no blob needed, friendlier to strict content security policies) */
+/* the map renderer's worker: a file next to the script. SharePoint's content security policy allows workers only from the own address, so no blob there */
+const sayBoot = text => { throw Object.assign(new Error(text), { shown: 'Die Karte konnte nicht geladen werden. ' + text }); };
 async function setupWorker() {
   if (typeof BX_WORKER_FILE === 'undefined' || !BX_WORKER_FILE) return;
   let url = CONFIG.workerUrl || (BX_BASE ? BX_BASE + BX_WORKER_FILE : '');
   if (!url) return;
-  try {
-    if (new URL(url, location.href).origin !== location.origin) {   // workers must be same-origin: fetch the file and start it from a blob
-      const r = await fetch(url); if (!r.ok) throw 0;
-      url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
-    }
-  } catch (e) {}
+  const own = new URL(url, location.href).origin === location.origin; let r = null;
+  try { r = await fetch(url); } catch (e) {}
+  if (location.protocol !== 'file:' && !(r && r.ok)) sayBoot(own ? 'Die Datei ' + BX_WORKER_FILE + ' fehlt neben bistumsexplorer.js.' : 'Die Dateien liegen unter einer anderen Adresse als diese Seite (' + new URL(url, location.href).host + ').');
+  if (!own) {   // elsewhere the file is fetched and started from a blob, which works only without such a policy
+    url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
+    try { await new Promise((done, no) => { const w = new Worker(url); w.onerror = no; setTimeout(() => { w.terminate(); done(); }, 150); }); }
+    catch (e) { sayBoot('Die Sicherheitsrichtlinie dieser Seite blockiert Dateien von ' + new URL(BX_BASE, location.href).host + '. Bitte alle Dateien in dieselbe SharePoint-Umgebung legen.'); }
+  }
   maplibregl.setWorkerUrl(url);
 }
 
@@ -1505,6 +1517,7 @@ async function boot() {
     else if (root.dataset.find) { q.value = ''; runSearch(); } else if (S.sticky) cardBack(); else if (!isCol() && P.snaps[sheet.index] === 'full') sheet.to(sheetIndex('fit')); else stepUp();
   });
   new ResizeObserver(onResize).observe(root);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) Store.flush(); });
 }
 const start = () => boot().catch(e => { $('#boot').textContent = e.shown || 'Die Karte konnte nicht geladen werden. Bitte laden Sie die Seite neu.'; console.error(e); });
 if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('640 96px "Klar Inter"'), document.fonts.load('400 14px "Klar Inter"')]), new Promise(r => setTimeout(r, 2500))]).then(start, start); else start();
@@ -1512,6 +1525,9 @@ return { setScope, setView, openAdmin, destroy() { try { if (map) map.remove(); 
 }
 
 
+var BX_VIOL = [];
+/* what the page's content security policy has blocked of ours: shown under Verwaltung, Einrichtung */
+document.addEventListener('securitypolicyviolation', function (e) { if (e.disposition === 'enforce' && (/bistumsexplorer/.test(e.sourceFile || '') || /bistumsexplorer/.test(e.blockedURI || ''))) BX_VIOL.push(e.effectiveDirective + ': ' + (e.blockedURI || 'inline')); });
 function mount(el, cfg) {
   cfg = cfg || {};
   if (cfg.baseUrl) BX_BASE = cfg.baseUrl.replace(/\/?$/, '/');

@@ -10,6 +10,7 @@ Danach `docs/` mit `python3 -m http.server` ansehen. Nie `docs/bistumsexplorer.j
 |---|---|
 | `template.html`, `app.css`, `app.js` | Aufbau, Stil, Programm |
 | `verwaltung.js` | Verwaltung: Standorte, Angebote, Karte, Einrichtung, Einbinden |
+| `sicherung.js` | tägliche Sicherung, Versionsverlauf, Prüfung der Einrichtung |
 | `excel.js` | Übernahme aus Excel, CSV und JSON |
 | `zeichen.js` | 45 Zeichen und die Prüfung eigener SVG-Zeichen |
 | `sheet.js` | das Blatt am unteren Rand (Telefon, schmale Spalten) |
@@ -26,9 +27,23 @@ Solange nichts gewählt ist, stehen am Rechner Kacheln; danach und am Telefon ei
 Bereiche, Angebote, Zeichen, Reihenfolge und Suchwörter werden in der Verwaltung unter „Angebote“ geändert und in der Liste „Bistumsexplorer Einstellungen“ gespeichert. `DEFAULT_GROUPS` in `app.js` ist nur der Anfangszustand. Wird ein Angebot umbenannt oder zusammengeführt, gilt der alte Name in den Einträgen weiter. **Die Zuordnung ist ein Vorschlag und muss fachlich bestätigt werden.**
 
 ## Einbinden
-- **Intranet (SharePoint):** Code aus Verwaltung → Einbinden in ein Webpart für eigenen Code. Liest die Listen direkt, Änderungen sind sofort da. Eine ältere Standortliste braucht die Spalte `Haus`: Einrichtung → Spalten ergänzen.
+- **Intranet (SharePoint):** Code aus Verwaltung → Einbinden in ein Webpart für eigenen Code. Liest die Listen direkt, Änderungen sind sofort da. Eine ältere Standortliste braucht die Spalte `Haus`: Einrichtung → Einrichtung ergänzen.
 - **Öffentliche Website:** Sie hat keinen Zugriff auf SharePoint und liest `standorte.json` (`data-daten`). Die Datei wird unter Einbinden heruntergeladen und **nach jeder Änderung von Hand ersetzt**. Fehlt sie, steht dort eine Meldung, keine Beispieldaten. `docs/website.html` ist die Seite für ein iFrame.
 - In einer fremden Seite rollen Mausrad und ein Finger weiter die Seite. Zoomen: Strg und Rad, zwei Finger oder die Knöpfe.
+
+## Sicherung
+- **Ein Eintrag:** Der Versionsverlauf der Listen hält jede Änderung fest (wer, wann, was). „Einrichten“ schaltet ihn ein, „Frühere Fassungen“ im Formular eines Dienstes führt hin. Gelöschtes liegt 93 Tage im Papierkorb der Website.
+- **Alles:** Vor der ersten Änderung eines Tages und nach der letzten schreibt die Verwaltung `bistumsexplorer-JJJJ-MM-TT.json` in die Bibliothek „Bistumsexplorer Sicherungen“, mit allen Diensten und Einstellungen. Vor einer Übernahme aus Excel und vor dem Wiederherstellen entsteht eine zusätzliche Datei. Die neuesten 60 und die erste jedes Monats bleiben, ältere gehen in den Papierkorb.
+- **Zurückholen:** Einrichtung → Sicherungen → Vergleichen zeigt, was seitdem gelöscht, geändert oder angelegt wurde. Zurückgeholt wird nur, was angekreuzt ist.
+- Wer nur direkt in der SharePoint-Liste arbeitet, löst keine Datei aus. Der Versionsverlauf gilt auch dort; die nächste Änderung in der Verwaltung nimmt alles mit. Eine misslungene Sicherung hält das Speichern nicht auf, sie steht unter Einrichtung.
+
+## Sicherheitsrichtlinie (CSP) von SharePoint
+Stand der Microsoft-Dokumentation vom 18. Dezember 2026: Moderne Seiten lassen nur Skripte von der eigenen Adresse und von eingetragenen Quellen zu. Skripte im Quelltext (`<script>…</script>`), `onclick` und `javascript:` sind gesperrt. Die Regel betrifft Skripte und damit auch Worker, nicht Schriften, Bilder oder Abfragen.
+- Alle Dateien aus `docs/` liegen in einer Bibliothek **derselben** SharePoint-Umgebung (`…sharepoint.com`), auch `bistumsexplorer-worker.js` und `tiles/`. Ein CDN geht nicht: Den Worker lässt der Browser nur von der eigenen Adresse zu.
+- Einstellungen stehen als `data-…` am Platzhalter, nicht in einem eigenen Skript.
+- Das Webpart muss `<script src="…">` als neues Skript mit Adresse einsetzen. Webparts, die den Inhalt als Quelltext ausführen, sind gesperrt. Auf Dauer am sichersten ist ein eigenes SPFx-Webpart.
+- `Bistumsexplorer.aspx` lässt sich nur hochladen, solange eigene Skripte auf der Website erlaubt sind (höchstens 24 Stunden). Klassische Seiten werden ab 1. Oktober 2028 schreibgeschützt. Empfohlen ist die moderne Seite mit Webpart.
+- Geprüft mit genau dieser Richtlinie im Browser: kein Verstoß. Fehlt der Worker oder liegen die Dateien woanders, steht das statt der Karte da; unter Einrichtung zeigt „Programmdateien“ den Stand.
 
 ## Idee der Gestaltung
 

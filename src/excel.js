@@ -135,6 +135,7 @@ function admImport(pane, foot) {
     const note = foot.querySelector('p'), tell = t => { note.textContent = t; };
     try {
       let errs = [], gone = [];
+      if (sp || imp.mode === 'replace' && existing) { tell('Bisherige Einträge werden gesichert …'); await Store.safety('vor-import'); }
       if (sp) {   // first the new entries, then the old ones go: if writing fails, nothing is lost
         errs = await pool(recs, 4, r => Store.saveLocation(r), n => tell('Wird geschrieben … ' + n + ' / ' + recs.length));
         if (imp.mode === 'replace' && !errs.length) gone = await pool(old, 4, l => Store.deleteLocation(l), n => tell('Bisherige Einträge werden gelöscht … ' + n + ' / ' + old.length));

@@ -6,24 +6,24 @@ const admF = { q: '', show: 'all' };
 const mayAdmin = () => !!CONFIG.adminEnabled && Store.mode !== 'file' && (Store.isEditor || (Store.mode !== 'sharepoint' && CONFIG.adminLocal === true));
 const dirty = () => !!(ed && ed.dirty || edCat && edCat.dirty);
 function openAdmin() { if (!mayAdmin()) return; closeSheet(); closeCard(true); admFrom = activeEl(); adm.classList.add('on'); renderAdmin(); const b = $('#adm nav [aria-current]'); if (b) b.focus({ preventScroll: true }); }
-function closeAdmin() { leave(() => { adm.classList.remove('on'); ed = edCat = imp = null; if (admFrom && admFrom.isConnected) admFrom.focus({ preventScroll: true }); }); }
+function closeAdmin() { leave(() => { adm.classList.remove('on'); ed = edCat = imp = res = null; Store.flush(); if (admFrom && admFrom.isConnected) admFrom.focus({ preventScroll: true }); }); }
 /* leaving with unsaved changes asks once, in the save bar */
 function leave(go) {
   const bar = $('#adm .save'); if (!dirty() || !bar) { go(); return; }
   bar.textContent = ''; bar.classList.add('ask');
   bar.append(h('p', {}, 'Änderungen verwerfen?'), btn('Weiter bearbeiten', () => renderAdmin(true)), btn('Verwerfen', () => { ed = edCat = null; go(); }, 'danger')); bar.querySelector('button').focus();
 }
-const admEsc = () => { if (dirty()) leave(() => renderAdmin()); else if (ed || imp) { ed = imp = null; renderAdmin(); } else closeAdmin(); };
+const admEsc = () => { if (dirty()) leave(() => renderAdmin()); else if (ed || imp || res) { ed = imp = res = null; renderAdmin(); } else closeAdmin(); };
 function renderAdmin(keep) {
   const old = $('#adm .pane'), top = keep && old ? old.scrollTop : 0, a = keep && activeEl(), k = a && a.dataset && a.dataset.k;
   adm.textContent = '';
   const pane = h('div', { class: 'pane' }), foot = h('div', { class: 'save' }), sp = Store.mode === 'sharepoint';
   adm.append(h('div', { class: 'win' },
     h('div', { class: 'admtop' }, h('h2', {}, 'Verwaltung', h('i', {}, '.')), h('span', { class: 'mode' }, sp ? 'SharePoint verbunden' : 'Lokaler Testmodus'), h('button', { class: 'x', 'aria-label': 'Verwaltung schließen', html: ICON.x, onclick: closeAdmin })),
-    h('nav', { 'aria-label': 'Verwaltung' }, PANES.map(([key, name]) => h('button', { 'data-k': 'nav-' + key, 'aria-current': admTab === key ? 'page' : null, onclick: () => leave(() => { admTab = key; ed = edCat = imp = null; renderAdmin(); const n = $('#adm nav [aria-current]'); if (n) n.focus(); }) }, name, key === 'set' && missing().length ? h('b', { class: 'cnt', 'aria-label': 'unvollständig' }, String(missing().length)) : null))),
+    h('nav', { 'aria-label': 'Verwaltung' }, PANES.map(([key, name]) => h('button', { 'data-k': 'nav-' + key, 'aria-current': admTab === key ? 'page' : null, onclick: () => leave(() => { admTab = key; ed = edCat = imp = res = null; renderAdmin(); const n = $('#adm nav [aria-current]'); if (n) n.focus(); }) }, name, key === 'set' && missing().length ? h('b', { class: 'cnt', 'aria-label': 'unvollständig' }, String(missing().length)) : null))),
     pane, foot));
   if (admNote) { pane.append(h('p', { class: 'msg ' + admNote[1], role: 'status' }, admNote[0])); admNote = null; }
-  ({ loc: ed ? admPlace : imp ? admImport : admList, cat: admCats, map: admMap, set: admSetup, emb: admEmbed })[admTab](pane, foot);
+  ({ loc: ed ? admPlace : imp ? admImport : admList, cat: admCats, map: admMap, set: res ? admRestore : admSetup, emb: admEmbed })[admTab](pane, foot);
   const cur = $('#adm nav [aria-current]'); if (cur && cur.offsetLeft + cur.offsetWidth > cur.parentNode.clientWidth) cur.parentNode.scrollLeft = 1e4;
   pane.scrollTop = top; if (k) { const n = [...adm.querySelectorAll('[data-k]')].find(e => e.dataset.k === k); if (n) n.focus({ preventScroll: true }); }
 }
@@ -119,7 +119,7 @@ function dienstFold(l, touch) {
     return h('div', { class: 'form' }, field(l, 'name', 'Name des Dienstes', { cls: 'full', on: touch }), h('div', { class: 'f full', role: 'group', 'aria-label': 'Angebote' }, 'Angebote', chips),
       field(l, 'phone', 'Telefon', { on: touch, type: 'tel' }), field(l, 'email', 'E-Mail', { on: touch, type: 'email' }), field(l, 'web', 'Internet', { on: touch }), field(l, 'hours', 'Sprechzeiten', { on: touch }),
       field(l, 'extra', 'Im Haus', { cls: 'full', on: touch, hint: 'Aufgang, Etage oder Raum' }), field(l, 'desc', 'Beschreibung', { cls: 'full', on: touch, area: true }),
-      h('div', { class: 'full tools' }, check('Auf der Karte zeigen', l.active !== false, v => { l.active = v; redraw(); }), del)); });
+      h('div', { class: 'full tools' }, check('Auf der Karte zeigen', l.active !== false, v => { l.active = v; redraw(); }), l.spId && Store.listId ? h('a', { class: 'ver', href: Store.siteUrl() + '/_layouts/15/Versions.aspx?list=' + encodeURIComponent('{' + Store.listId + '}') + '&ID=' + l.spId, target: '_blank', rel: 'noopener' }, 'Frühere Fassungen') : null, del)); });
 }
 async function savePlace(say) {
   const p = ed, open = l => { p.open = l._k; renderAdmin(true); };
@@ -210,19 +210,93 @@ function admMap(pane) {
 /* ---------- SharePoint lists */
 const missing = () => Store.mode === 'sharepoint' && Store.fields ? SP_FIELDS.map(f => f[0]).filter(n => !Store.fields.has(n)) : [];
 async function reload() { S.settings = await Store.loadSettings(); useSettings(); S.locs = (await Store.loadLocations()).map(l => Object.assign({}, l)); dataChanged(); }
+/* where the program comes from: SharePoint runs scripts and workers only from its own address or a source the tenant's admins trust */
+function admSource() {
+  const base = new URL(BX_BASE || './', location.href), own = base.origin === location.origin, stop = BX_VIOL.slice(0, 3);
+  return { ok: own && !stop.length, text: stop.length ? 'Der Browser hat etwas blockiert: ' + stop.join(' · ') : own ? 'Liegen auf ' + base.host + ' wie diese Seite. Die Sicherheitsrichtlinie von SharePoint lässt das zu.' : 'Liegen auf ' + base.host + '. SharePoint blockiert das, bitte in eine Bibliothek dieser SharePoint-Umgebung legen.' };
+}
+let health = null;
 function admSetup(pane) {
   const c = Store.cfg, sp = Store.mode === 'sharepoint', miss = missing(), msg = h('p', { class: 'msg' + (Store.error ? ' err' : ''), role: 'status' }, Store.error ? 'Keine Verbindung: ' + Store.error : ''), say = (t, cls) => { msg.textContent = t; msg.className = 'msg ' + (cls || ''); };
   const run = (text, fn, cls) => { const b = btn(text, async () => { b.disabled = true; try { await fn(b); } catch (e) { say(e.message, 'err'); } b.disabled = false; }, cls); return b; }, done = t => { admNote = [t, 'ok']; renderAdmin(); };
-  const row = (ok, what, det, act) => h('li', {}, h('i', { class: 'yes' + (ok ? ' on' : ''), html: ok ? ICON_OK : '' }), h('b', {}, what), h('span', {}, det), act || null);
-  const provision = run(sp ? 'Spalten ergänzen' : 'Listen anlegen', async () => { LS.set('bx.sp', c); say('Listen werden angelegt …'); await Store.provision(); await Store.init(); if (Store.mode === 'sharepoint') await reload(); done('Die Listen sind bereit.'); }, 'pri');
-  pane.append(head('Einrichtung', 'Standorte und Einstellungen liegen in zwei SharePoint-Listen. Wer etwas ändern darf, regeln deren Berechtigungen.', sp && !miss.length ? null : Store.siteUrl() ? provision : null), msg,
-    h('ul', { class: 'checks' }, row(!!Store.siteUrl(), 'Website', Store.siteUrl() || 'Nicht erkannt. Liegt die Seite in SharePoint, geht das von selbst.'), row(sp, 'Liste „' + c.locationsList + '“', sp ? dienste(S.locs.length) : 'Nicht gefunden. Änderungen bleiben bis dahin in diesem Browser.'), row(sp && !miss.length, 'Spalten', !sp ? '' : miss.length ? 'Es fehlt: ' + miss.join(', ') : 'Alle ' + SP_FIELDS.length + ' vorhanden'), row(sp && !!Store._setId, 'Liste „' + c.settingsList + '“', sp ? Store._setId ? 'Anpassungen sind gespeichert' : 'Noch keine Anpassungen gespeichert' : '')),
-    h('details', { open: !Store.siteUrl() }, h('summary', {}, 'Andere Website oder Listennamen'), h('div', { class: 'form' }, field(c, 'siteUrl', 'Adresse der Website', { cls: 'full', attrs: { placeholder: Store.siteUrl() || 'https://….sharepoint.com/sites/…' } }), field(c, 'locationsList', 'Liste für Standorte'), field(c, 'settingsList', 'Liste für Einstellungen'),
-      h('div', { class: 'full tools' }, run('Verbinden', async () => { LS.set('bx.sp', c); say('Verbindung wird geprüft …'); await Store.init(); if (Store.mode !== 'sharepoint') throw new Error(Store.siteUrl() ? 'Keine Verbindung: ' + Store.error : 'Bitte die Adresse der SharePoint-Website eintragen.'); await reload(); done('Verbunden mit ' + Store.siteUrl() + '.'); })))),
-    h('h4', {}, 'Daten'), h('div', { class: 'tools' }, btn('Sicherung herunterladen', () => download('bistumsexplorer-sicherung.json', JSON.stringify(S.locs.map(clean), null, 1))),
+  const row = (ok, what, det) => h('li', {}, h('i', { class: 'yes' + (ok ? ' on' : ok === false ? ' no' : ''), html: ok ? ICON_OK : '' }), h('b', {}, what, h('span', { class: 'sr' }, ok ? ', in Ordnung' : ok === false ? ', offen' : '')), h('span', {}, det));
+  const provision = run(sp ? 'Einrichtung ergänzen' : 'Einrichten', async () => { LS.set('bx.sp', c); say('Listen, Spalten und Sicherung werden eingerichtet …'); await Store.provision(); await Store.init(); if (Store.mode === 'sharepoint') await reload(); health = null; done('Alles ist eingerichtet.'); }, 'pri');
+  const list = h('ul', { class: 'checks' }), bak = h('div'), src = admSource();
+  const draw = () => {
+    const H = sp && health || {}, wait = sp && !health, last = (H.files || [])[0], open = sp ? miss.length || !Store._setOk || health && (!H.versions || !H.files) : true;
+    provision.hidden = !Store.siteUrl() || !open; list.textContent = ''; bak.textContent = '';
+    list.append(row(!!Store.siteUrl(), 'Website', Store.siteUrl() || 'Nicht erkannt. Liegt die Seite in SharePoint, geht das von selbst.'),
+      row(sp, 'Liste „' + c.locationsList + '“', sp ? dienste(S.locs.length) : 'Nicht gefunden. Änderungen bleiben bis dahin in diesem Browser.'),
+      row(sp && !miss.length, 'Spalten', !sp ? 'Folgen mit der Liste' : miss.length ? 'Es fehlt: ' + miss.join(', ') : 'Alle ' + SP_FIELDS.length + ' vorhanden'),
+      row(sp && Store._setOk, 'Liste „' + c.settingsList + '“', !sp ? 'Für Angebote, Bereiche und Zeichen' : !Store._setOk ? 'Nicht gefunden' : Store._setId ? 'Anpassungen sind gespeichert' : 'Bereit, noch keine Anpassungen'),
+      row(wait ? null : !!H.versions, 'Versionsverlauf', wait ? 'Wird geprüft …' : H.versions ? 'An. Jede Änderung an einem Eintrag lässt sich zurückholen.' : sp ? 'Aus. Frühere Fassungen einzelner Einträge gehen verloren.' : 'Hält jede Änderung an einem Eintrag fest'),
+      row(wait ? null : !!H.files && !Store.bak.error, 'Tägliche Sicherung', wait ? 'Wird geprüft …' : Store.bak.error ? 'Zuletzt nicht geschrieben: ' + Store.bak.error : H.files ? last ? 'Zuletzt ' + backupTitle(last.Name).replace(/^Heute/, 'heute') : 'Bereit. Die erste entsteht mit der nächsten Änderung.' : sp ? 'Die Bibliothek „' + c.backupList + '“ fehlt.' : 'Eine Datei je Tag mit Änderungen'),
+      row(src.ok, 'Programmdateien', src.text));
+    if (H.files) {
+      const rows = H.files.map(f => h('div', { class: 'brow' }, h('span', { class: 't' }, h('b', {}, backupTitle(f.Name)), h('small', {}, Math.max(1, Math.round(f.Length / 1024)) + ' KB')), run('Vergleichen', async () => { say('Sicherung wird gelesen …'); await openRestore(backupTitle(f.Name), await Store.readBackup(f.Name)); })));
+      rows.forEach((x, k) => x.querySelector('button').setAttribute('aria-label', 'Sicherung vergleichen: ' + backupTitle(H.files[k].Name)));
+      if (rows.length) bak.append(h('div', { class: 'rows' }, rows.slice(0, 5)), rows.length > 5 ? h('details', {}, h('summary', {}, plural(rows.length - 5, 'ältere Sicherung', 'ältere Sicherungen')), h('div', { class: 'rows' }, rows.slice(5))) : '');
+    }
+  };
+  const file = h('input', { type: 'file', accept: '.json', id: 'bx-res', class: 'sr' });
+  file.addEventListener('change', async () => { const f = file.files[0]; if (!f) return; try { await openRestore('„' + f.name + '“', JSON.parse(await f.text())); } catch (e) { say(e instanceof SyntaxError ? 'Die Datei ist keine Sicherung.' : e.message, 'err'); } });
+  pane.append(head('Einrichtung', 'Standorte und Einstellungen liegen in zwei SharePoint-Listen. Wer etwas ändern darf, regeln deren Berechtigungen.', provision), msg, list,
+    h('details', { open: !Store.siteUrl() }, h('summary', {}, 'Andere Website oder Listennamen'), h('div', { class: 'form' }, field(c, 'siteUrl', 'Adresse der Website', { cls: 'full', attrs: { placeholder: Store.siteUrl() || 'https://….sharepoint.com/sites/…' } }), field(c, 'locationsList', 'Liste für Standorte'), field(c, 'settingsList', 'Liste für Einstellungen'), field(c, 'backupList', 'Bibliothek für Sicherungen', { cls: 'full' }),
+      h('div', { class: 'full tools' }, run('Verbinden', async () => { LS.set('bx.sp', c); say('Verbindung wird geprüft …'); health = null; Store.bak.day = ''; await Store.init(); if (Store.mode !== 'sharepoint') throw new Error(Store.siteUrl() ? 'Keine Verbindung: ' + Store.error : 'Bitte die Adresse der SharePoint-Website eintragen.'); await reload(); done('Verbunden mit ' + Store.siteUrl() + '.'); })))),
+    h('h4', {}, 'Sicherungen'), h('p', { class: 'hint' }, 'An jedem Tag mit Änderungen entsteht von selbst eine Datei mit allen Diensten und Einstellungen, zusätzlich vor jeder Übernahme aus Excel. Einen einzelnen Dienst holt „Frühere Fassungen“ in seinem Formular zurück.'), bak,
+    h('div', { class: 'tools' }, sp ? run('Jetzt sichern', async () => { say('Wird gesichert …'); await Store.writeBackup(); health = await Store.health(); done('Gesichert.'); }) : null,
+      run('Herunterladen', async () => download(backupName(), JSON.stringify(sp ? await Store.snapshot() : backupData(S.locs.map(l => Object.assign(clean(l), { cats: l.cats.map(catName) })), S.settings)))), h('label', { for: 'bx-res', class: 'btn' }, 'Aus Datei wiederherstellen', file)),
+    sp && !S.locs.length || !sp && (LS.get('bx.locations', null) || LS.get('bx.settings', null)) ? h('h4', {}, 'Beispieldaten') : '', h('div', { class: 'tools' },
       sp && !S.locs.length ? run('Beispieldaten in die Liste schreiben', async () => { let i = 0; for (const l of D.locations) { const r = Object.assign({}, l); delete r.id; await Store.saveLocation(r); say('Beispieldaten werden geschrieben … ' + (++i) + ' / ' + D.locations.length); } await reload(); done('Beispieldaten geschrieben.'); }) : null,
-      !sp && (LS.get('bx.locations', null) || LS.get('bx.settings', null)) ? run('Auf Beispieldaten zurücksetzen', async b => sure(b, 'Alle Änderungen in diesem Browser löschen?', async () => { LS.del('bx.locations'); LS.del('bx.settings'); await reload(); done('Zurückgesetzt.'); }), 'danger') : null),
-    h('p', { class: 'hint' }, 'Eine Sicherung lässt sich unter Standorte mit „Aus Excel übernehmen“ wieder einlesen.'));
+      !sp && (LS.get('bx.locations', null) || LS.get('bx.settings', null)) ? run('Auf Beispieldaten zurücksetzen', async b => sure(b, 'Alle Änderungen in diesem Browser löschen?', async () => { LS.del('bx.locations'); LS.del('bx.settings'); await reload(); done('Zurückgesetzt.'); }), 'danger') : null));
+  draw(); if (sp) Store.health().then(x => { health = x; if (list.isConnected) draw(); });
+}
+
+/* ---------- going back to a backup: shows what differs, and only what is ticked is changed */
+const backupTitle = n => { const m = n.match(BACKUP_NAME); if (!m) return n; const d = new Date(m[1] + 'T12:00'), t = m[1] === today() ? 'Heute' : d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }); return t + (m[4] ? ', ' + m[2] + ':' + m[3] + ' Uhr, ' + m[4].replace(/-/g, ' ').replace('vor import', 'vor der Übernahme').replace('vor wiederherstellung', 'vor dem Wiederherstellen') : ''); };
+const BACKUP_FIELDS = { name: 'Name', cats: 'Angebote', house: 'Haus', street: 'Straße', zip: 'PLZ', city: 'Ort', extra: 'Im Haus', phone: 'Telefon', email: 'E-Mail', web: 'Internet', hours: 'Sprechzeiten', desc: 'Beschreibung', lat: 'Position', lng: 'Position', active: 'Sichtbarkeit' };
+let res = null;
+async function openRestore(title, data) {
+  if (!data || !Array.isArray(data.locations) || !data.locations.every(l => l && typeof l.name === 'string')) throw new Error('Die Datei ist keine Sicherung.');
+  const sp = Store.mode === 'sharepoint', cur = (sp ? await Store.loadLocations() : S.locs.map(l => Object.assign(clean(l), { cats: l.cats.map(catName) }))), key = l => norm(l.name) + '|' + strKey(l.street || ''), left = new Set(cur), rows = [];
+  const val = (l, k) => k === 'cats' ? (l.cats || []).join('; ') : k === 'active' ? l.active !== false : k === 'lat' || k === 'lng' ? hasPos(l) ? +(+l[k]).toFixed(6) : '' : String(l[k] == null ? '' : l[k]);
+  const find = f => { for (const c of left) if (f(c)) { left.delete(c); return c; } return null; }, twin = new Map();
+  for (const l of data.locations) { const c = find(c => sp ? l.spId && c.spId === l.spId : c.id === l.id); if (c) twin.set(l, c); }
+  for (const l of data.locations) if (!twin.has(l)) { const c = find(c => key(c) === key(l)); if (c) twin.set(l, c); }   // written anew since: same name in the same street
+  for (const l of data.locations) { const c = twin.get(l), diff = c ? [...new Set(Object.keys(BACKUP_FIELDS).filter(k => val(c, k) !== val(l, k)).map(k => BACKUP_FIELDS[k]))] : null; if (!c) rows.push({ kind: 'gone', l, on: true }); else if (diff.length) rows.push({ kind: 'diff', l, c, diff, on: true }); }
+  for (const c of left) rows.push({ kind: 'new', c, on: false });
+  const flat = o => JSON.stringify(o || {}, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => { a[x] = v[x]; return a; }, {}) : v);
+  res = { title, rows, settings: data.settings && flat(data.settings) !== flat(S.settings) ? data.settings : null, setOn: false }; renderAdmin();
+}
+function admRestore(pane, foot) {
+  const R = res, sp = Store.mode === 'sharepoint', back = () => { res = null; renderAdmin(); }, note = h('p', { role: 'status' }), n = () => R.rows.filter(x => x.on).length + (R.setOn ? 1 : 0);
+  const go = btn('', async () => {
+    go.disabled = true; note.className = ''; const tell = t => { note.textContent = t; }, set = R.rows.filter(x => x.on && x.kind !== 'new'), del = R.rows.filter(x => x.on && x.kind === 'new');
+    try {
+      tell('Der jetzige Stand wird gesichert …'); await Store.safety('vor-wiederherstellung'); let errs = [];
+      if (R.setOn) { await Store.saveSettings(R.settings); S.settings = R.settings; useSettings(); }
+      if (sp) {
+        errs = await pool(set, 4, x => { const o = Object.assign({}, x.l); delete o.id; delete o.spId; if (x.c) { o.id = x.c.id; o.spId = x.c.spId; } return Store.saveLocation(o); }, i => tell('Wird geschrieben … ' + i + ' / ' + set.length));
+        if (!errs.length) errs = await pool(del, 4, x => Store.deleteLocation(x.c), i => tell('Wird gelöscht … ' + i + ' / ' + del.length));
+        S.locs = await Store.loadLocations();
+      } else {
+        const gone = new Set(del.map(x => x.c.id)), swap = new Map(set.filter(x => x.c).map(x => [x.c.id, x.l])), next = S.locs.filter(l => !gone.has(l.id)).map(l => clean(swap.has(l.id) ? Object.assign({}, swap.get(l.id), { id: l.id, cats: swap.get(l.id).cats.map(catKeyFor).filter(Boolean) }) : l)).concat(set.filter(x => !x.c).map(x => Object.assign({}, x.l, { cats: x.l.cats.map(catKeyFor).filter(Boolean) })));
+        if (!LS.set('bx.locations', next)) throw new Error('Speichern im Browser nicht möglich.'); S.locs = next;
+      }
+      dataChanged(); health = null; res = null; const all = set.length + del.length;
+      admNote = errs.length ? [(all - errs.length) + ' von ' + all + ' wiederhergestellt. Fehler: ' + errs[0][1].message, 'err'] : ['Wiederhergestellt: ' + [all ? dienste(all) : '', R.setOn ? 'Angebote und Einstellungen' : ''].filter(Boolean).join(', ') + '.', 'ok']; renderAdmin();
+    } catch (e) { note.className = 'err'; tell(e.message); go.disabled = false; }
+  }, 'pri', { 'data-k': 'restore' });
+  const upd = () => { go.textContent = 'Auswahl wiederherstellen'; go.disabled = !n(); note.textContent = n() ? n() + ' ausgewählt' : 'Nichts ausgewählt'; };
+  const block = (kind, title, hint, sub) => { const L = R.rows.filter(x => x.kind === kind); if (!L.length) return []; const boxes = [], all = check('Alle', L.every(x => x.on), v => { L.forEach((x, i) => { x.on = v; boxes[i].querySelector('input').checked = v; }); upd(); });
+    L.forEach(x => boxes.push(h('div', { class: 'brow' }, check('', x.on, v => { x.on = v; all.querySelector('input').checked = L.every(y => y.on); upd(); }))));
+    boxes.forEach((b, i) => b.querySelector('label span').append(h('b', {}, (L[i].l || L[i].c).name), h('small', {}, sub(L[i]))));
+    return [h('h4', {}, title + ' (' + L.length + ')'), h('p', { class: 'hint' }, hint), L.length > 1 ? all : null, h('div', { class: 'rows' }, boxes)].filter(Boolean); };
+  const adr = l => [(l.cats || []).map(catName).join(', '), l.street, [l.zip, l.city].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  pane.append(h('button', { type: 'button', class: 'backl', html: ICON.back + '<span>Einrichtung</span>', onclick: back }), head('Sicherung: ' + R.title, R.rows.length || R.settings ? 'Das ist seitdem anders. Nur was angekreuzt ist, wird zurückgeholt. Der jetzige Stand wird vorher gesichert.' : 'Der jetzige Stand ist gleich, es gibt nichts zurückzuholen.'),
+    ...block('gone', 'Seitdem gelöscht', 'Wird wieder angelegt.', x => adr(x.l)), ...block('diff', 'Seitdem geändert', 'Bekommt den Stand der Sicherung.', x => 'Anders: ' + x.diff.join(', ')), ...block('new', 'Seitdem angelegt', 'Bleibt, solange es nicht angekreuzt ist. Angekreuzt wird es gelöscht.', x => adr(x.c)),
+    ...(R.settings ? [h('h4', {}, 'Angebote und Einstellungen'), h('div', { class: 'rows' }, h('div', { class: 'brow' }, check('Bereiche, Angebote, Zeichen und Kartendienst zurückholen', R.setOn, v => { R.setOn = v; upd(); })))] : []));
+  if (R.rows.length || R.settings) { foot.classList.add('on'); foot.append(note, btn('Abbrechen', back), go); upd(); }
 }
 function download(name, text) { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name }); root.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 /* what the public website gets: only what the map shows, nothing hidden */
@@ -230,7 +304,7 @@ const publicData = () => ({ stand: new Date().toISOString().slice(0, 10), settin
 function admEmbed(pane) {
   const base = BX_BASE ? new URL(BX_BASE, location.href).href : new URL('./', location.href).href, code = t => { const b = btn('Kopieren', async () => { try { await navigator.clipboard.writeText(t); b.textContent = 'Kopiert'; } catch (e) { const r = document.createRange(); r.selectNodeContents(pre); const s = (root.getRootNode().getSelection || getSelection).call(root.getRootNode().getSelection ? root.getRootNode() : window); s.removeAllRanges(); s.addRange(r); } }); const pre = h('pre', { tabindex: '0' }, t); return h('div', { class: 'code' }, pre, b); };
   pane.append(head('Einbinden'),
-    h('h4', {}, 'Im Intranet'), h('p', { class: 'hint' }, 'Diesen Code in ein Webpart für eigenen Code (Script-Editor) einfügen. Die Karte liest die SharePoint-Listen direkt, Änderungen sind sofort da.'), code('<div data-bistumsexplorer data-base="' + base + '" data-height="720px"></div>\n<script src="' + base + 'bistumsexplorer.js"></script>'),
+    h('h4', {}, 'Im Intranet'), h('p', { class: 'hint' }, 'Diesen Code unverändert in ein Webpart für eigenen Code (Script-Editor) einfügen. Die Karte liest die SharePoint-Listen direkt, Änderungen sind sofort da. Die Programmdateien müssen in derselben SharePoint-Umgebung liegen. Eigene Befehle zwischen <script> und </script> führt SharePoint seit 2026 nicht mehr aus.'), code('<div data-bistumsexplorer data-base="' + base + '" data-height="720px"></div>\n<script src="' + base + 'bistumsexplorer.js"></script>'),
     h('h4', {}, 'Auf der öffentlichen Website'), h('p', { class: 'hint' }, 'Die Website hat keinen Zugriff auf SharePoint. Sie liest eine Datei mit allen sichtbaren Standorten, Angeboten und Zeichen. Nach Änderungen die Datei neu herunterladen und auf der Website ersetzen.'),
     h('div', { class: 'tools' }, btn('standorte.json herunterladen', () => download('standorte.json', JSON.stringify(publicData())), 'pri'), h('small', {}, dienste(S.locs.filter(l => l._p).length) + ', nichts Ausgeblendetes')),
     h('p', { class: 'hint' }, 'Als Teil der Seite:'), code('<div data-bistumsexplorer data-base="https://IHRE-WEBSITE/bistumsexplorer/"\n  data-daten="https://IHRE-WEBSITE/bistumsexplorer/standorte.json" data-height="720px"></div>\n<script src="https://IHRE-WEBSITE/bistumsexplorer/bistumsexplorer.js"></script>'),
