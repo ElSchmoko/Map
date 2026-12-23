@@ -1,4 +1,4 @@
-/* Entwurf A, Klar.
+/* Bistumsexplorer, Klar.
    Text, six sizes per screen at most: 12 · 14 · 16 · 20 · headline of a location 28–36 · title of the page 36 on phones, 44–64 on desks, fitted to its name.
    Figures on the map are data: their size follows the number.
    Radii: 12 fields, buttons, rows · 20 sheet · round.   Space: 4 8 12 16 24 32 48 64. */
@@ -82,10 +82,27 @@
 .bx .tok:hover{background:#000}
 .bx .all{min-height:32px;padding:0 4px;font-size:14px;color:var(--ink2);text-decoration:underline;text-decoration-color:var(--ctrl);text-underline-offset:4px}
 .bx .all:hover{color:var(--ink);text-decoration-color:var(--ink)}
-.bx .body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 12px 32px;margin:0 -12px;scrollbar-width:thin;scrollbar-color:#d6d1ce transparent}
+.bx #body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 12px 32px;margin:0 -12px;scrollbar-width:thin;scrollbar-color:#d6d1ce transparent}
 .bx .sec,.bx .sres{display:none}
 .bx:not([data-find])[data-sec="cats"] .cats,.bx:not([data-find])[data-sec="areas"] .areas,.bx:not([data-find])[data-sec="list"] .list,.bx[data-find] .sres{display:block}
 .bx[data-find] .chosen,.bx[data-find] .ptabs,.bx[data-find] .bfoot,.bx[data-find] .show{display:none}
+
+/* six situations in life: tiles while nothing is chosen, then one strip */
+.bx .groups{display:none;margin-top:16px}
+.bx:not([data-find])[data-sec="cats"] .groups{display:grid}
+.bx .groups button{position:relative;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s,background .15s,color .15s}
+.bx .groups button:hover{box-shadow:inset 0 0 0 1px var(--ctrl)}
+.bx .groups .ci{display:block}
+.bx .groups .zero{color:var(--mute)}
+.bx .groups.tiles{grid-template-columns:1fr 1fr;gap:8px}
+.bx .tiles button{height:88px;padding:12px 16px;display:flex;flex-direction:column;justify-content:space-between}
+.bx .tiles .ci{width:24px;height:24px}
+.bx .tiles span{font-weight:600;line-height:17px;letter-spacing:-.005em}
+.bx .tiles small{position:absolute;right:16px;top:12px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bx .groups.strip{grid-template-columns:repeat(6,auto);gap:4px}
+.bx .strip button{height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;line-height:16px;font-weight:500}
+.bx .strip .ci{width:20px;height:20px}
+.bx .strip .on,.bx .strip .on:hover{background:var(--ink);box-shadow:none;color:#fff}
 
 /* services: sign, name, number */
 .bx .cat{display:flex;align-items:center;gap:12px;width:calc(100% + 24px);min-height:40px;margin:0 -12px;padding:4px 12px;border-radius:var(--r);font-size:16px;line-height:20px;transition:background .15s}
@@ -98,7 +115,11 @@
 .bx .cat.on+.cat.on{border-top-left-radius:0;border-top-right-radius:0}
 .bx .cat.on:has(+.cat.on){border-bottom-left-radius:0;border-bottom-right-radius:0}
 .bx .cat.on i,.bx .cat.on small{color:var(--ink)}
+.bx .cat .ok{width:16px}
+.bx .cat:not(.on) .ok{display:none}
 .bx .cat .ok svg{width:16px;height:16px;display:block}
+.bx .cats .sh{padding-top:16px}
+.bx .cats section:first-child .sh{padding-top:4px}
 .bx .show{display:block;flex:none;width:100%;height:48px;margin:0 0 24px;border-radius:var(--r);background:var(--red);color:#fff;font-size:16px;font-weight:600;text-align:center;transition:background .15s}
 .bx .show:hover{background:var(--red-d)}
 
@@ -133,7 +154,7 @@
 
 /* article: one location */
 .bx .card{display:none}
-.bx[data-art] .hold,.bx[data-art] .body,.bx[data-art] .show{display:none}
+.bx[data-art] .hold,.bx[data-art] #body,.bx[data-art] .show{display:none}
 .bx[data-art] .card{display:flex;flex-direction:column;flex:1;min-height:0}
 .bx[data-layout="col"][data-art] .mast{display:none}
 .bx .chead{flex:none;position:relative;padding:16px 0 24px}
@@ -253,12 +274,18 @@
 .bx[data-layout="sheet"] .tok{min-height:36px;position:relative}
 .bx[data-layout="sheet"] .tok::after{content:"";position:absolute;inset:-4px}
 .bx[data-layout="sheet"] .all{min-height:44px;margin:-4px 0}
-.bx[data-layout="sheet"] .body{padding-top:4px;padding-bottom:calc(var(--hid) + 24px)}
-.bx[data-layout="sheet"][data-show="1"] .body{padding-bottom:calc(var(--hid) + 96px)}
-.bx[data-low="1"] .body{visibility:hidden}
+.bx[data-layout="sheet"] #body{padding-top:4px;padding-bottom:calc(var(--hid) + 24px)}
+.bx[data-layout="sheet"][data-show="1"] #body{padding-bottom:calc(var(--hid) + 96px)}
+.bx[data-low="1"] #body{visibility:hidden}
 .bx[data-layout="sheet"] .cat{min-height:48px}
+.bx[data-layout="sheet"] .groups{margin-top:8px}
+.bx[data-layout="sheet"][data-sec="cats"][data-whole="1"] .chosen{display:none}
+.bx[data-layout="sheet"][data-big="1"] .hold{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+.bx[data-layout="sheet"][data-big="1"] .ptabs{margin-top:0}
+.bx[data-layout="sheet"][data-big="1"] .chosen,.bx[data-layout="sheet"][data-big="1"] .groups{grid-column:1/-1;order:1}
+.bx[data-layout="sheet"][data-big="1"][data-find] .search{grid-column:1/-1}
 .bx[data-layout="sheet"][data-big="1"] .cats{columns:2;column-gap:48px}
-.bx[data-layout="sheet"][data-big="1"][data-sec="cats"]:not([data-find]) .cat{break-inside:avoid}
+.bx[data-layout="sheet"][data-big="1"][data-sec="cats"]:not([data-find]) .cats section{break-inside:avoid}
 .bx[data-layout="sheet"] .ar{min-height:48px}
 .bx[data-layout="sheet"] .show{position:absolute;left:var(--m);right:var(--m);width:auto;bottom:calc(var(--hid) + 12px + env(safe-area-inset-bottom));margin:0;box-shadow:0 0 0 12px #fff,0 24px 0 12px #fff}
 .bx[data-narrow="1"] .cbody dt{flex-basis:88px}
@@ -293,6 +320,8 @@
 .bx[data-short="1"] .ptabs{margin-top:8px}
 .bx[data-short="1"] .ptabs button{padding:0 4px}
 .bx[data-short="1"] .cat{min-height:44px}
+.bx[data-short="1"] .groups{margin:4px 0 8px}
+.bx[data-short="1"] .strip button{height:48px;gap:2px}
 .bx[data-short="1"] .chosen{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap;margin-top:8px}
 .bx[data-short="1"] .ctl{display:none!important}
 .bx[data-short="1"] .loc{width:44px;height:61px;top:calc(var(--top) + 8px)}
@@ -304,7 +333,7 @@
 .bx[data-short="1"] .maplibregl-ctrl-bottom-right{right:4px}
 .bx[data-short="1"] .panel::after{height:32px}
 .bx[data-short="1"][data-show="1"]:not([data-art]) .panel::after{display:none}
-.bx[data-short="1"] .body{padding-top:4px;padding-bottom:12px}
+.bx[data-short="1"] #body{padding-top:4px;padding-bottom:12px}
 .bx[data-short="1"] .show{margin-bottom:12px}
 .bx[data-size="compact"] .cbody dd a,.bx[data-size="compact"] .svc .lk a{display:inline-block;padding:12px 0;margin:-12px 0}
 .bx[data-size="compact"] .crumb .back{height:44px}
@@ -350,7 +379,7 @@
 .bx .btn:disabled{opacity:.5;cursor:default}
 .bx .tbl{width:100%;border-collapse:collapse;font-size:13px}
 .bx .tbl th{text-align:left;font-weight:500;color:var(--mute);font-size:11.5px;padding:6px 10px;border-bottom:1px solid var(--line);position:sticky;top:-18px;background:#fff}
-.bx .tbl td{padding:9px 10px;border-bottom:1px solid var(--line2);vertical-align:top}
+.bx .tbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .bx .tbl tbody tr{cursor:pointer}
 .bx .tbl tbody tr:hover{background:var(--soft)}
 .bx .tbl td small{color:var(--mute)}

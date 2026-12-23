@@ -301,8 +301,6 @@ const clean = l => { const o = {}; for (const k in l) if (k[0] !== '_') o[k] = l
 /* ------------------------------------------------------------------ state */
 const S = { view: 'pol', region: null, district: null, cats: new Set(), locs: [], categories: D.cats.map(c => Object.assign({}, c)), sites: new Map(), settings: {}, sticky: null,
             provider: null, providerOk: false, providerMsg: '', provStatus: {}, used: null, sec: 'cats', active: null, back: null, provGlyphs: '' };
-const LOOK_DEFAULT = { stage2: 'counts', context: 'ghost', pins: 'icons' };
-const look = k => (S.settings.look || {})[k] || LOOK_DEFAULT[k];
 let map, flying = false, fitZoom = { all: 6, region: 8, district: 10 };
 const providers = () => BUILTIN_PROVIDERS.concat(S.settings.customProviders || []);
 const activeProvider = () => providers().find(p => p.id === (S.settings.provider || 'auto')) || BUILTIN_PROVIDERS[0];
@@ -595,7 +593,7 @@ const softHyphens = s => s.replace(/ - /g, ' – ');
 const TW = 640, TT = -0.035;               // weight and tracking of the titles
 function fitTitle() {                      // one display size per page; a longer name shrinks in two steps before it breaks into lines
   const el = $('#stitle'), text = el.textContent, st = stage(), slim = small(), one = (t, s) => textWidth(t, s, TW, TT); let size, wrap = false;
-  const top = isCol() ? (P.short ? 28 : Math.round(clamp(48, P.W * 0.0417, 64))) : slim ? 36 : 60;
+  const top = isCol() ? (P.short ? 28 : Math.round(clamp(48, P.W * 0.0417, 64))) : slim ? 36 : P.H < 840 ? 44 : 60;
   if (st === 1) { size = top; if (!isCol()) { const long = Math.max(...text.split('\n').map(t => one(t, 100))) / 100; size = Math.min(top, Math.floor((P.W - 2 * P.m) / long)); } wrap = true; }
   else {
     const room = isCol() ? P.col : P.W - 2 * P.m - (slim ? 60 : 92), long = Math.max(...text.split(/(?<=[-\s/])/).map(t => one(t.trim(), 100))) / 100;
@@ -1136,7 +1134,7 @@ function focusLocation(loc, opt) {
 const scopeName = () => S.district ? distIdx[S.view][S.district].properties.name : S.region ? REGION_NAME[S.region] : 'Erzbistum Berlin';
 const inScope = l => !!l._d.pol && (S.district ? l._d[S.view] === S.district : S.region ? l._r[S.view] === S.region : true);
 const countIn = () => S.locs.filter(l => shown(l) && inScope(l)).length;
-const chosenNames = () => [...S.cats].map(catName);
+const chosenNames = () => picks().map(p => p.name);
 function areaNoun(n) { const v = S.view, r = S.region; if (v === 'pf') return n === 1 ? 'Pfarrei' : 'Pfarreien'; return r === 'berlin' ? (n === 1 ? 'Bezirk' : 'Bezirke') : 'Kreise'; }
 function renderHead() {
   const st = stage(), n = countIn(), cr = $('#crumb'), title = st === 1 ? 'Caritas im\nErzbistum Berlin' : softHyphens(scopeName());
@@ -1155,7 +1153,7 @@ function renderDek() {                     // in the column the line also says w
 function renderPanel() { renderTabs(); renderChosen(); renderCats(); renderAreas(); renderList(); renderFoot(); }
 function renderChosen() {
   const c = $('#chosen'); keepFocus(c, () => { c.textContent = ''; if (!S.cats.size) return;
-    for (const k of S.cats) c.append(h('button', { class: 'tok', 'data-k': 't-' + k, 'aria-label': catName(k) + ' entfernen', onclick: () => toggleCat(k) }, h('span', {}, catName(k)), h('i', { html: ICON.x })));
+    for (const p of picks()) c.append(h('button', { class: 'tok', 'data-k': 't-' + p.keys[0], 'aria-label': p.name + ' entfernen', onclick: () => setCats([...S.cats].filter(k => !p.keys.includes(k))) }, h('span', {}, p.name), h('i', { html: ICON.x })));
     c.append(h('button', { class: 'all', 'data-k': 'reset', onclick: resetCats }, 'Auswahl aufheben')); }, () => $('#ptabs [aria-selected="true"]'));   // not the search field: on a phone that would open the keyboard
 }
 function renderTabs() {
@@ -1167,20 +1165,61 @@ function renderTabs() {
   root.dataset.sec = S.sec;
 }
 function setSec(k, open) {
+  const h0 = isCol() ? 0 : barHeight();
   S.sec = k; root.dataset.sec = k; root.querySelectorAll('#ptabs button').forEach(b => { b.setAttribute('aria-selected', b.dataset.tab === k); b.tabIndex = b.dataset.tab === k ? 0 : -1; });
   renderList(); renderFoot(); $('#body').scrollTop = 0;
+  if (!isCol() && barHeight() !== h0) moveSheet(P.snaps[sheet.index]);   // the icons of the services stand in the fixed part of the sheet
   if (open && !isCol()) sheet.to(Math.max(sheet.index, stage() === 1 ? sheetIndex('half') : 1));
 }
 const setTab = k => setSec(k === 'cats' ? 'cats' : 'list');
-function renderCats() { keepFocus($('#cats'), drawCats); }
-const FIRST = 8;
-function drawCats() {                      // the services with most locations first; the rest on request
-  const box = $('#cats'), vl = S.locs.filter(l => l.active !== false && inScope(l)); box.textContent = '';
-  const listed = S.categories.map(c => [c, vl.filter(l => l.cats.includes(c.key)).length]).filter(([c, k]) => k || S.cats.has(c.key)).sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name, 'de'));
-  const cut = !S.allCats && listed.length > FIRST + 1;
-  listed.forEach(([c, k], i) => { const on = S.cats.has(c.key); if (cut && i >= FIRST && !on) return;
-    box.append(h('button', { 'data-k': 'c-' + c.key, class: 'cat' + (on ? ' on' : ''), 'aria-pressed': on, onclick: () => toggleCat(c.key) }, h('i', { html: catIcon(c.key) }), h('span', {}, c.name), h('small', {}, String(k)), on ? h('i', { class: 'ok', html: ICON_OK }) : null)); });
-  if (cut || S.allCats && listed.length > FIRST + 1) box.append(h('button', { class: 'more', 'data-k': 'allcats', 'aria-expanded': !cut, onclick: () => { S.allCats = cut; renderCats(); if (cut) { const n = $('#cats').children[FIRST]; if (n) n.focus({ preventScroll: true }); } } }, cut ? 'Alle ' + listed.length + ' Angebote' : 'Weniger anzeigen'));
+/* six situations in life lead to the services. The services keep their own names; one added later finds its group by its name */
+const GROUPS = [
+  { key: 'familie', name: 'Familie und Kinder', short: 'Familie', icon: 'familie', cats: ['kitas', 'familie', 'kinderschutz', 'adoption', 'vormundschaft', 'frauen', 'schwanger'] },
+  { key: 'alter', name: 'Alter und Pflege', short: 'Pflege', icon: 'alter', cats: ['alter', 'hospiz'] },
+  { key: 'geld', name: 'Geld und Wohnen', short: 'Geld', icon: 'schulden', cats: ['schulden', 'wohnungsnot', 'stromspar', 'carisatt'] },
+  { key: 'krise', name: 'Krise und Sucht', short: 'Krise', icon: 'krisen', cats: ['krisen', 'sucht'] },
+  { key: 'flucht', name: 'Flucht und Migration', short: 'Flucht', icon: 'migration', cats: ['migration'] },
+  { key: 'rat', name: 'Teilhabe und Beratung', short: 'Beratung', icon: 'asb', cats: ['asb', 'behinderungen', 'betreuungen', 'bezirk'] }];
+const groupOf = k => GROUPS.find(g => g.cats.includes(k)) || GROUPS.find(g => g.cats.includes(iconOf(k))) || GROUPS[5];
+const usedCats = () => { const u = new Set(S.locs.flatMap(l => l.active !== false ? l.cats : [])); return S.categories.map(c => c.key).filter(k => u.has(k) || S.cats.has(k)); };
+const groupCats = g => usedCats().filter(k => groupOf(k) === g);
+const full = g => { const c = groupCats(g); return c.length > 0 && c.every(k => S.cats.has(k)); }, whole = g => full(g) && groupCats(g).length === S.cats.size;
+/* what is chosen, in words: a group with all its services counts as one */
+function picks() {
+  const out = [], seen = new Set();
+  for (const k of S.cats) { if (seen.has(k)) continue; const g = groupOf(k), ks = groupCats(g); if (ks.length > 1 && full(g)) { ks.forEach(x => seen.add(x)); out.push({ name: g.name, keys: ks }); } else out.push({ name: catName(k), keys: [k] }); }
+  return out;
+}
+function setCats(ks) { S.cats.clear(); ks.forEach(k => S.cats.add(k)); filterChanged(); }
+function hereCounts() {                    // locations in the open area for every service and every group; a location counts once per group
+  const m = new Map(), add = k => m.set(k, (m.get(k) || 0) + 1);
+  for (const l of S.locs) if (l.active !== false && inScope(l)) { l.cats.forEach(add); new Set(l.cats.map(k => 'g-' + groupOf(k).key)).forEach(add); }
+  return m;
+}
+const roomy = () => isCol() && P.H >= 680, asTiles = () => roomy() && !S.cats.size && !S.allCats;
+function renderCats() { keepFocus($('#groups'), drawGroups); keepFocus($('#cats'), drawCats, () => $('#groups button')); }
+function drawGroups() {                    // tiles while nothing is chosen and the column has room, else one strip. A tap replaces what was chosen
+  const box = $('#groups'), cnt = hereCounts(), tiles = asTiles(); box.textContent = ''; box.className = 'groups ' + (tiles ? 'tiles' : 'strip');
+  root.dataset.whole = GROUPS.some(whole) ? '1' : '0';
+  for (const g of GROUPS) { const ks = groupCats(g); if (!ks.length) continue; const n = cnt.get('g-' + g.key) || 0, on = ks.some(k => S.cats.has(k));
+    box.append(h('button', { 'data-k': 'g-' + g.key, class: (on ? 'on' : '') + (n ? '' : ' zero'), 'aria-pressed': on, 'aria-label': g.name + ' ' + plural(n, 'Standort', 'Standorte'), title: tiles ? null : g.name, onclick: () => { S.allCats = false; setCats(whole(g) ? [] : ks); $('#body').scrollTop = 0; } },
+      h('i', { html: catIcon(g.icon) }), h('span', {}, tiles ? g.name + ' ' : g.short), tiles ? h('small', {}, String(n)) : null)); }
+}
+function drawCats() {                      // under the icons: the services of the chosen group, or all of them by group
+  const box = $('#cats'), cnt = hereCounts(), listed = usedCats().filter(k => cnt.get(k) || S.cats.has(k)), all = S.allCats || !S.cats.size && !asTiles(); box.textContent = '';
+  const row = (key, icon, name, n, on, fn) => h('button', { 'data-k': key, class: 'cat' + (on ? ' on' : ''), 'aria-pressed': on, onclick: fn }, h('i', { html: catIcon(icon) }), h('span', {}, name), h('small', {}, String(n)), h('i', { class: 'ok', html: on ? ICON_OK : '' }));
+  const open = GROUPS.filter(g => all || groupCats(g).some(k => S.cats.has(k)));
+  for (const g of open) {
+    const ks = listed.filter(k => groupOf(k) === g).sort((a, b) => (cnt.get(b) || 0) - (cnt.get(a) || 0) || catName(a).localeCompare(catName(b), 'de')), one = !all && open.length === 1; if (!ks.length || one && groupCats(g).length < 2) continue;
+    const sec = h('section', { 'aria-label': g.name }); if (!one) sec.append(h('h2', { class: 'sh' }, g.name));
+    if (one) sec.append(row('c-all', g.icon, 'Alle', cnt.get('g-' + g.key) || 0, whole(g), () => { if (!whole(g)) setCats(groupCats(g)); }));
+    for (const k of ks) sec.append(row('c-' + k, k, catName(k), cnt.get(k) || 0, S.cats.has(k) && !(one && whole(g)), () => {
+      if (one && whole(g)) setCats([k]);                                          // from the whole group to one service
+      else if (one && S.cats.has(k) && S.cats.size === 1) setCats(groupCats(g));   // the last one taken away: the whole group again
+      else { if (all) S.allCats = true; toggleCat(k); } }));   // the full list stays open, so a second service can follow
+    box.append(sec);
+  }
+  if (S.allCats ? S.cats.size || roomy() : !all) box.append(h('button', { class: 'more', 'data-k': 'allcats', 'aria-expanded': all, onclick: () => { S.allCats = !S.allCats; renderCats(); $('#body').scrollTop = 0; if (S.allCats) { const n = $('#cats .cat'); if (n) n.focus({ preventScroll: true }); } } }, S.allCats ? 'Weniger anzeigen' : 'Alle ' + listed.length + ' Angebote'));
   const n = countIn(), s = $('#show'); s.dataset.on = S.cats.size && n ? '1' : ''; s.textContent = plural(n, 'Standort', 'Standorte') + ' anzeigen';
   renderFoot();
 }
@@ -1232,7 +1271,7 @@ function drawNone(list) {                  // "0 in Spandau, 5 im Erzbistum", th
   if (all.length > 4) list.append(h('button', { class: 'more', 'data-k': 'more', onclick: () => { setScope(null, null); } }, 'Alle ' + all.length + ' im Erzbistum anzeigen'));
   list.append(h('button', { class: 'more', 'data-k': 'more2', onclick: resetCats }, 'Auswahl aufheben'));
 }
-function renderFoot() { const s = $('#show'); s.hidden = !(S.sec === 'cats' && s.dataset.on); root.dataset.show = s.hidden ? '0' : '1'; }
+function renderFoot() { const s = $('#show'); s.hidden = P.short || !(S.sec === 'cats' && s.dataset.on); root.dataset.show = s.hidden ? '0' : '1'; }
 $('#show').addEventListener('click', () => {   // on a phone: list below, map with the result above
   setSec('list'); if (!isCol()) { moveSheet('half'); refit(false); } const r = $('#list button'); if (r) r.focus({ preventScroll: true }); });
 $('#ptabs').addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; const b = [...$('#ptabs').children], i = b.indexOf(activeEl()); if (i < 0) return; const n = b[(i + d + b.length) % b.length]; e.preventDefault(); n.click(); n.focus(); });
@@ -1339,7 +1378,7 @@ function runSearch() {                     // the results take the place of the 
     sres.append(b); sItems.push({ item: it, b });
   }
   if (!sItems.length) sres.append(h('div', { class: 'none', role: 'status' }, h('p', {}, 'Nichts gefunden für „' + text + '“.'), h('small', {}, 'Suchen Sie nach einem Angebot, einem Ort oder einer Postleitzahl.')),
-    h('button', { class: 'more', onmousedown: e => e.preventDefault(), onclick: () => { q.value = ''; endSearch(); q.blur(); setSec('cats', true); } }, 'Alle Angebote ansehen'));
+    h('button', { class: 'more', onmousedown: e => e.preventDefault(), onclick: () => { q.value = ''; endSearch(); q.blur(); S.allCats = true; renderCats(); setSec('cats', true); } }, 'Alle Angebote ansehen'));
   sCur = 0; markCur(); root.dataset.find = '1'; $('#body').scrollTop = 0; q.setAttribute('aria-expanded', 'true');
   if (!isCol()) sheet.to(sheetIndex('full'));
 }
@@ -1386,25 +1425,11 @@ function renderAdmin() {
   adm.append(h('div', { class: 'win' },
     h('header', {}, h('h2', {}, 'Verwaltung'), h('span', { class: 'mode' + (Store.mode === 'sharepoint' ? ' sp' : '') }, Store.mode === 'sharepoint' ? 'SharePoint verbunden' : 'Lokaler Testmodus'),
       h('button', { class: 'x', 'aria-label': 'Schließen', html: ICON.x, onclick: closeAdmin })),
-    h('div', { class: 'tabs', role: 'tablist' }, tab('loc', 'Standorte', ['imp']), tab('look', 'Darstellung'), tab('map', 'Basiskarte'), tab('sp', 'SharePoint')), body));
+    h('div', { class: 'tabs', role: 'tablist' }, tab('loc', 'Standorte', ['imp']), tab('map', 'Basiskarte'), tab('sp', 'SharePoint')), body));
   if (admTab === 'loc') editing ? admForm(body) : admList(body);
   else if (admTab === 'imp') admImport(body);
-  else if (admTab === 'look') admLook(body);
   else if (admTab === 'map') admMap(body);
   else admSp(body);
-}
-function admLook(body) {
-  const opt = (key, title, hint, choices) => {
-    const seg = h('div', { class: 'seg', style: 'margin:0;max-width:420px' });
-    for (const [val, label] of choices) seg.append(h('button', { 'aria-pressed': look(key) === val, onclick: async () => {
-      S.settings.look = Object.assign({}, S.settings.look, { [key]: val }); await saveSettings();
-      updateLocSource(); applyStage(); renderAdmin();
-    } }, label));
-    body.append(h('h4', {}, title), h('p', { class: 'hint' }, hint), seg);
-  };
-  opt('stage2', 'Regionenansicht', 'Was in einer Region je Bezirk oder Pfarrei zu sehen ist: eine Zahl mit zart durchscheinenden Punkten, oder nur die Punkte.', [['counts', 'Zahlen je Gebiet'], ['dots', 'Nur Punkte']]);
-  opt('context', 'Umgebung', 'Küste, Ostsee und Nachbarland bleiben außerhalb der Bistumsgrenze schwach sichtbar, oder das Bistum steht ganz frei. Wirkt nur mit der mitgelieferten Karte.', [['ghost', 'Angedeutet'], ['none', 'Freigestellt']]);
-  opt('pins', 'Pins', 'Die Pins im gewählten Gebiet tragen das Symbol ihres Angebots oder einen schlichten Punkt.', [['icons', 'Mit Symbol'], ['plain', 'Schlicht']]);
 }
 /* ---------- import from Excel (.xlsx), CSV or JSON: read in the browser, check, then write into the list */
 async function unzipXml(buf) {
@@ -1759,12 +1784,13 @@ function onResize() {
   const { W, H, layout } = P, size = isCol() && W >= 900 && H >= 480 ? 'wide' : 'compact', changed = root.dataset.layout !== layout || root.dataset.size !== size || !onResize.done;
   root.dataset.size = size; root.dataset.layout = layout; root.dataset.short = P.short ? '1' : '0'; root.dataset.narrow = W < 480 ? '1' : '0'; root.dataset.big = layout === 'sheet' && W >= 560 ? '1' : '0';
   { const a = $('#admbtn'); if (a) (W >= 480 ? $('#top') : $('#bfoot')).append(a); }
+  { const g = $('#groups'), at = P.short ? $('#body') : $('#hold'); if (g.parentNode !== at) P.short ? at.prepend(g) : at.append(g); }   // on a phone on its side the icons scroll with the list
   if (changed) {
     onResize.done = true;
     if (isCol()) sheet.off(); else { sheet.on(); sheet.refresh(); }
     if (map) { attribution(); if (map.getLayer('loc-ov')) updateLocLayers(); }
   }
-  if (S.locs.length) { fitTitle(); renderDek(); fadeEnd(); if (S.sticky) fitArticle(); }
+  if (S.locs.length) { renderCats(); fitTitle(); renderDek(); fadeEnd(); if (S.sticky) fitArticle(); }
   if (!isCol()) moveSheet(changed && S.sticky ? 'fit' : sheet.index, true);
   if (map) { settling = true; map.resize(); clearTimeout(onResize.t); onResize.t = setTimeout(() => { moveSheet(changed && S.sticky ? 'fit' : sheet.index, true); refit(true); settling = false; }, 100); }
 }
@@ -1794,7 +1820,7 @@ async function boot() {
   map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
   map.getCanvasContainer().append($('#ann'));   // words are part of the map: wheel and drag reach it through them
   attribution();
-  window.__bx = { map, S, setScope, setView, focusLocation, openAdmin, Store, Tiles, root, findAll, demo };
+  window.__bx = { map, S, setScope, setView, focusLocation, openAdmin, Store, Tiles, root, findAll };
   // a detail map is only dropped when its tiles fail and none has ever loaded (single missing tiles at the coverage edge are normal)
   let bmOk = 0, bmErr = 0;
   map.on('sourcedata', e => { if (e.tile && String(e.sourceId).startsWith('bm')) bmOk++; });
@@ -1834,20 +1860,6 @@ async function boot() {
   });
   new ResizeObserver(onResize).observe(root);
 }
-/* the states of the review harness */
-async function demo(state, o) {
-  const name = n => S.categories.find(c => c.name.startsWith(n)).key, mitte = S.locs.find(l => l.name === 'Integrationszentrum Mitte') || S.locs[0], type = t => { q.focus(); q.value = t; q.dispatchEvent(new Event('input', { bubbles: true })); };
-  if (state === 'filter') { toggleCat(name('Schulden')); toggleCat(name('Sucht')); }
-  if (state === 'region') setScope('berlin', null);
-  if (state === 'region2') setScope('vorpommern', null);
-  if (state === 'bezirk') setScope(null, mitte._d.pol);
-  if (state === 'karte') focusLocation(mitte);
-  if (state === 'pfarreien') setView('pf');
-  if (state === 'suche') type('sucht');
-  if (state === 'leer') type('xyz');
-  if (state === 'liste') setSec('list', true);
-  if (state === 'angebote') setSec('cats', true);
-}
 const start = () => boot().catch(e => { $('#boot').textContent = 'Die Karte konnte nicht geladen werden. Bitte laden Sie die Seite neu.'; console.error(e); });
 if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('640 96px "Klar Inter"'), document.fonts.load('400 14px "Klar Inter"')]), new Promise(r => setTimeout(r, 2500))]).then(start, start); else start();
 return { setScope, setView, openAdmin, destroy() { try { if (map) map.remove(); } catch (e) {} map = null; } };
@@ -1858,7 +1870,7 @@ function mount(el, cfg) {
   cfg = cfg || {};
   if (cfg.baseUrl) BX_BASE = cfg.baseUrl.replace(/\/?$/, '/');
   if (!BX_BASE && BX_WORKER_FILE) { var sc = document.querySelector('script[src*="bistumsexplorer.js"]'); if (sc) BX_BASE = sc.src.replace(/[^\/]*$/, ''); }
-  if (!document.querySelector('style[data-bx-fonts]')) { var f = document.createElement('style'); f.setAttribute('data-bx-fonts', ''); f.textContent = BX_FONTS + "@font-face{font-family:'Klar Inter';font-weight:100 900;font-style:normal;font-display:swap;src:url(" + BX_DRAFT + "inter.woff2) format('woff2')}"; document.head.appendChild(f); }
+  if (!document.querySelector('style[data-bx-fonts]')) { var f = document.createElement('style'); f.setAttribute('data-bx-fonts', ''); f.textContent = BX_FONTS; document.head.appendChild(f); }
   // everything lives in a shadow root: styles of the surrounding page cannot leak in, and ours cannot leak out
   var host = el.shadowRoot || el.attachShadow({ mode: 'open' });
   host.innerHTML = '<style>' + BX_CSS + '</style>' + BX_TEMPLATE;
