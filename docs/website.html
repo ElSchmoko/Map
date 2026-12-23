@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bistumsexplorer – Entwurf C, Punktraster</title>
-<link rel="stylesheet" href="font.css">
+<title>Caritas im Erzbistum Berlin</title>
+<!-- Seite für den iFrame auf der öffentlichen Website: liest standorte.json (Verwaltung, Einbinden) statt der SharePoint-Listen -->
 <style>html,body{height:100%;margin:0;overflow:hidden;background:#fff}[data-bistumsexplorer]{display:block;position:fixed;inset:0}</style>
 </head>
 <body>
-<div data-bistumsexplorer></div>
-<script src="../lib/sheet.js"></script>
-<script src="../lib/loader.js"></script>
+<div data-bistumsexplorer data-daten="standorte.json"></div>
+<script src="bistumsexplorer.js"></script>
 </body>
 </html>

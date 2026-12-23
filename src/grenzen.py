@@ -1,4 +1,4 @@
-"""Draws the borders of draft A (constant GEO in app.js): few closed, softened shapes that share their lines.
+"""Draws the borders of the map (src/grenzen.json): few closed, softened shapes that share their lines.
 Needs numpy, scipy, pillow.   python grenzen.py in.json geo.js
 in.json, taken from BX_DATA: {"pol": [{"key","region","name","polys"}], "pf": [the same], "bistum": [polygons]}
 Order of the polygons in "bistum" (see land): 0 mainland, 2 Usedom, 5-12 Ruegen and its neighbours. If the data changes, check these numbers."""
@@ -183,4 +183,4 @@ for k,v in out.items():
             if a!=b:q+=[b[0]-a[0],b[1]-a[1]]
         if len(q)>4:A.append(q)
     o[k]=[v['keys'],A]
-open(sys.argv[2],'w').write('const GEO = '+json.dumps(o,separators=(',',':'))+';\n')
+open(sys.argv[2],'w').write(json.dumps(o,separators=(',',':'))+'\n')
