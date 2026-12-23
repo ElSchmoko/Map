@@ -878,7 +878,9 @@ function brandenburgAt(v, p0, w, hgt, ax, wide, high) {
 function callouts() {
   const v = S.view, hb = homeBox(true), b = BB, p0 = map.project([b[0], b[3]]), p1 = map.project([b[2], b[1]]), w = p1.x - p0.x, hgt = p1.y - p0.y, k = w / hb.w, ax = p0.x - (hb.x - hb.ax) * k, slim = small();
   const vl = visibleLocs(), n = r => nPlaces(vl.filter(l => l._r[v] === r)), total = Math.max(1, nPlaces(vl)), most = Math.max(1, ...REGIONS.map(n)), pad = slim ? 8 : 12;
-  const nm = slim ? 14 : P.short || hgt < 620 ? 16 : 20, nameW = textWidth(REGION_NAME.brandenburg, nm, 600, -0.01), figW = textWidth(String(n('brandenburg')), 36, NW, NT);
+  // under the rule the coast runs back towards the name: smaller type where the two would nearly touch
+  const free = p0.x + Math.min(...leftEdge.slice(Math.round((WEST + pad / hgt) * 100), Math.round((WEST + (pad + 25) / hgt) * 100) + 1)) * w - ax - 16;
+  const nm = slim ? 14 : P.short || hgt < 620 || textWidth(REGION_NAME.brandenburg, 20, 600, -0.01) > free ? 16 : 20, nameW = textWidth(REGION_NAME.brandenburg, nm, 600, -0.01), figW = textWidth(String(n('brandenburg')), 36, NW, NT);
   // little height: figure and name share one line; where that would run into the land, the name goes on top
   const low = hgt < 440, at = row => brandenburgAt(v, p0, w, hgt, ax, row ? [[44, figW + 8 + nameW]] : [[36, figW], [64, nameW]], row ? 44 : 64), tRow = low ? at(true) : null, tUp = slim && !low || low && tRow == null ? at(false) : null, tight = low && (tRow != null || tUp == null), up = !tight && (slim || low);
   const AT = slim || low ? {   // tight: name and figure on one line
