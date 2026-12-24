@@ -1382,9 +1382,10 @@ function renderHead() {
 }
 function renderDek() {                     // in the column the line also says what is counted, if that fits on one line
   const n = countIn(), noun = n === 1 ? 'Standort' : 'Standorte', names = chosenNames(), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' und ' + names[names.length - 1] : names[0] || '', size = 20;
-  const long = ` ${noun} f\u00fcr ${list}`, wide = t => textWidth(String(n), size, 600, -0.01) + textWidth(t, size, 400, -0.01) + 4, full = !!list && isCol() && !P.short && wide(long) <= P.col, demo = stage() === 1 && S.locs.some(l => l.demo), all = S.locs.filter(l => shown(l) && inScope(l)).length, more = !list && all > n && stage() === 1 ? ' mit ' + all + ' Diensten' : '';
-  const px = isCol() ? P.short ? 14 : 20 : P.W < 480 ? 16 : 20, text = ' ' + noun + (full ? '' : more), room = isCol() ? P.col : P.W - 2 * P.m;
-  $('#dek').innerHTML = `<b>${n}</b>${esc(full ? long : text)}` + (demo ? `<span class="demo${(full ? wide(long) : wide(text) * px / 20) + 100 > room ? ' below' : ''}">Beispieldaten</span>` : '');
+  const long = ` ${noun} f\u00fcr ${list}`, wide = t => textWidth(String(n), size, 600, -0.01) + textWidth(t, size, 400, -0.01) + 4, full = !!list && isCol() && !P.short && wide(long) <= P.col, demo = stage() === 1 && S.locs.some(l => l.demo), bare = stage() === 1 && !list;   // the whole Erzbistum: the map carries the numbers
+  const px = isCol() ? P.short ? 14 : 20 : P.W < 480 ? 16 : 20, text = ' ' + noun, room = isCol() ? P.col : P.W - 2 * P.m;
+  $('#dek').hidden = bare && !demo;
+  $('#dek').innerHTML = (bare ? '' : `<b>${n}</b>${esc(full ? long : text)}`) + (demo ? `<span class="demo${bare || (full ? wide(long) : wide(text) * px / 20) + 100 > room ? ' below' : ''}">Beispieldaten</span>` : '');
 }
 function renderPanel() { renderTabs(); renderChosen(); renderCats(); renderAreas(); renderList(); renderFoot(); }
 function renderChosen() {
