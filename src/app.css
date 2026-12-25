@@ -54,8 +54,6 @@
 .bx h1 i,.bx h2 i{font-style:normal;color:var(--red)}
 .bx .dek{margin-top:8px;font-size:20px;line-height:28px;letter-spacing:-.01em;color:var(--ink2);white-space:nowrap}
 .bx .dek b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.bx .dek .demo{margin-left:12px;font-size:14px;letter-spacing:0;color:var(--mute)}
-.bx .dek .demo.below{display:block;margin-left:0;line-height:20px}
 .bx .here{display:none}
 .bx .crumb{display:flex}
 .bx .crumb .back{display:inline-flex;align-items:center;gap:4px;height:36px;padding-right:8px;margin:0 0 8px -4px;font-size:14px;font-weight:500;color:var(--ink2)}
@@ -189,7 +187,6 @@
 .bx .lr .ics{display:flex;gap:8px;margin-top:8px;color:var(--ink2)}
 .bx .lr .ics svg{width:18px;height:18px}
 .bx .lr .ics em{font-style:normal;font-size:12px;line-height:18px;color:var(--mute)}
-.bx .cbody .note{margin-top:24px;font-size:12px;line-height:16px;color:var(--mute)}
 
 /* words on the map */
 .bx .ann{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}

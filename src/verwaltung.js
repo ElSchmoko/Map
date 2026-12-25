@@ -76,7 +76,7 @@ function admList(pane) {
     for (const [p, ls] of found.slice(0, admF.more ? 1e4 : 100)) box.append(listRow(p, ls));
     if (found.length > 100 && !admF.more) box.append(btn('Alle ' + found.length + ' anzeigen', () => { admF.more = true; draw(); }));
     if (!found.length) box.append(h('p', { class: 'empty' }, S.locs.length ? 'Nichts gefunden.' : 'Noch keine Standorte.'));
-    count.textContent = plural(found.length, 'Standort', 'Standorte') + ', ' + dienste(n);
+    count.textContent = plural(found.length, 'Standort', 'Standorte') + ', ' + dienste(n) + (S.locs.some(l => l.demo) ? ' · Beispieldaten' : '');
   };
   const flags = l => [l.active === false && 'ausgeblendet', !hasPos(l) && 'ohne Position', !l.cats.length && 'ohne Angebot'].filter(Boolean), flag = l => flags(l).length ? h('em', {}, flags(l).join(', ')) : null;
   const listRow = (p, ls) => { const many = p.locs.length > 1, l = p.locs[0];

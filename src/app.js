@@ -1119,7 +1119,6 @@ function openCard(loc, picked, back, up) {
   const near = [...S.sites.values()].filter(s => s.p !== p).map(s => [km([p.lng, p.lat], [s.lng, s.lat]), s]).sort((a, b) => a[0] - b[0]).slice(0, 3);
   if (near.length) c.append(h('h3', { class: 'sh' }, 'In der Nähe'), ...near.map(([d, s]) => h('button', { class: 'lr km', 'data-k': 'n-' + s.lead.id, onclick: () => s.lead._d[S.view] === S.district ? openCard(s.lead) : focusLocation(s.lead, { place: true }) },
     h('span', { class: 't' }, h('b', {}, siteName(s)), h('small', {}, s.locs.length > 1 ? dienste(s.locs.length) : catName(leadCat(s.lead)))), h('span', { class: 'd' }, kmText(d)))));
-  if (loc.demo) c.append(h('p', { class: 'note' }, 'Beispieldaten, kein echter Standort'));
   head.querySelector('.x').onclick = () => closeCard(true); head.querySelector('.back').onclick = cardBack;
   card.inert = false; for (const e of ['#hold', '#body'].concat(isCol() ? '#mast' : [])) $(e).inert = true;
   c.scrollTop = 0; fitArticle(); setActive(loc); renderHead(); calmPins();
@@ -1186,10 +1185,9 @@ function renderHead() {
 }
 function renderDek() {                     // in the column the line also says what is counted, if that fits on one line
   const n = countIn(), noun = n === 1 ? 'Standort' : 'Standorte', names = chosenNames(), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' und ' + names[names.length - 1] : names[0] || '', size = 20;
-  const long = ` ${noun} für ${list}`, wide = t => textWidth(String(n), size, 600, -0.01) + textWidth(t, size, 400, -0.01) + 4, full = !!list && isCol() && !P.short && wide(long) <= P.col, demo = stage() === 1 && S.locs.some(l => l.demo), bare = stage() === 1 && !list;   // the whole Erzbistum: the map carries the numbers
-  const px = isCol() ? P.short ? 14 : 20 : P.W < 480 ? 16 : 20, text = ' ' + noun, room = isCol() ? P.col : P.W - 2 * P.m;
-  $('#dek').hidden = bare && !demo;
-  $('#dek').innerHTML = (bare ? '' : `<b>${n}</b>${esc(full ? long : text)}`) + (demo ? `<span class="demo${bare || (full ? wide(long) : wide(text) * px / 20) + 100 > room ? ' below' : ''}">Beispieldaten</span>` : '');
+  const long = ` ${noun} für ${list}`, full = !!list && isCol() && !P.short && textWidth(String(n), size, 600, -0.01) + textWidth(long, size, 400, -0.01) + 4 <= P.col;
+  $('#dek').hidden = stage() === 1 && !list;   // the whole Erzbistum: the map carries the numbers
+  $('#dek').innerHTML = `<b>${n}</b>${esc(full ? long : ' ' + noun)}`;
 }
 function renderPanel() { renderTabs(); renderChosen(); renderCats(); renderAreas(); renderList(); renderFoot(); }
 function renderChosen() {
